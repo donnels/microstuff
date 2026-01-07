@@ -1,0 +1,36 @@
+# ESP8266 Motor Controller - Git Ignore
+
+# Configuration file with credentials
+config.h
+
+# PlatformIO
+.pio
+.pioenvs
+.piolibdeps
+.vscode
+.clang_complete
+.gcc-flags.json
+
+# Arduino
+*.hex
+*.elf
+*.bin
+
+# Build artifacts
+build/
+*.o
+*.d
+
+# IDE
+.DS_Store
+*.swp
+*.swo
+*~
+.idea/
+
+# Logs
+*.log
+
+# Backup files
+*.bak
+*.old

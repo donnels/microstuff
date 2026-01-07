@@ -1,0 +1,29 @@
+/**
+ * Configuration file for ESP8266 Motor Controller
+ * 
+ * Copy this file to config.h and update with your settings
+ */
+
+#ifndef CONFIG_H
+#define CONFIG_H
+
+// WiFi Configuration
+#define WIFI_SSID "your_wifi_ssid"
+#define WIFI_PASSWORD "your_wifi_password"
+
+// MQTT Configuration
+#define MQTT_SERVER "192.168.1.100"  // IP address or hostname of MQTT broker
+#define MQTT_PORT 1883
+#define MQTT_USER ""                  // Leave empty if no authentication
+#define MQTT_PASSWORD ""              // Leave empty if no authentication
+#define MQTT_CLIENT_ID "esp8266-motor-controller"
+
+// MQTT Topics
+// Commands: send to motor/command
+//   - "forward" or "fwd" - Run motor forward
+//   - "reverse" or "rev" - Run motor reverse
+//   - "stop" or "off" - Stop motor
+// Status updates published to: motor/status
+// State updates published to: motor/state
+
+#endif
