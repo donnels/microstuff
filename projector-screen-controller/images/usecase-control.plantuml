@@ -1,0 +1,37 @@
+@startuml
+title Use Cases - Control (WAF scenario: phone in hand, movie night)
+footer (C)2026 Sean Donnellan
+skinparam BackgroundColor #fff/aaf
+skinparam Shadowing 1
+left to right direction
+
+actor "Household User\n(role: user)" as User
+actor "Admin\n(role: admin)" as Admin
+actor "Manual Bypass\n(SW1 / SW2, 220VAC)" as Bypass
+actor "MQTT Client\n(automation)" as MQTT
+
+rectangle "Projector Screen Controller (screen-fw)" {
+  usecase "Control Screen\n(UP / STOP / DOWN)" as UC1
+  usecase "Jog Screen\n(100-5000 ms pulse)" as UC2
+  usecase "View Commanded State\n(honest, unobserved physical position)" as UC3
+  usecase "Stop Motion\n(red centre button, always one tap away)" as UC4
+  usecase "Change Own Password" as UC5
+  usecase "Operate Screen Without Power\n(ESP32 unpowered, 0 s RTO)" as UC6
+  usecase "Issue Commands via MQTT" as UC7
+}
+
+User --> UC1
+User --> UC2
+User --> UC3
+User --> UC4
+UC4 .> UC1 : <<extend>>
+User --> UC5
+Admin --> UC1
+Admin --> UC2
+Admin --> UC3
+Admin --> UC4
+Admin --> UC5
+MQTT --> UC7
+UC7 .> UC1 : <<extend>>\n(all guards apply)
+Bypass --> UC6
+@enduml

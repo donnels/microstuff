@@ -1,0 +1,39 @@
+[[sec-psc-use-cases]]
+= Use Cases (Roles and Actors)
+
+ifndef::bookflag[]
+:toc: right
+:sectnums:
+:sectnumlevels: 4
+:toclevels: 4
+:imagesdir: images
+endif::bookflag[]
+
+This page records the system's use cases as PlantUML diagrams, per the UX audit round: the household is not one homogeneous "operator" — it is *one admin* (configures, manages users) and *household users* (control the screen, nothing else).
+The role model is implemented in the firmware (`users.rs`, max 10 accounts, Basic auth over the accepted cleartext-LAN posture); the diagrams here are the requirements-side counterpart, and the RBAC route table in the OpenAPI spec (`openapi.rs`) is its implementation-side counterpart.
+
+== Control (WAF scenario)
+
+The scenario that sets the bar for the whole UI: *phone in hand, wants to watch a film.*
+Time from sitting down to a moving screen is the metric; STOP is always one unambiguous red tap away; the commanded-state readout stays honest about what the controller cannot observe (physical limit switches and manual toggles).
+
+image::usecase-control.svg[Use-case diagram: control (household user, admin, MQTT, manual bypass)]
+
+Notes:
+
+* *Household user and admin share the control path.* Roles differ in what they may *configure*, never in whether they may stop the screen mid-film.
+* *MQTT commands are an extension of control, not a bypass* — every automation command passes the same `screen-core` guards (reversal guard, settle time, energized-time cap).
+* *The manual bypass (`SW1`/`SW2`) is the emergency use case that requires no software at all* — the `0 s` RTO path of <<sec-psc-requirements,Requirements>>.
+* A user's only settings surface is *Change Own Password*; a user who reaches for `/settings` gets that form and nothing else.
+
+== Administration and user management
+
+image::usecase-admin.svg[Use-case diagram: administration and user management]
+
+Notes:
+
+* *One admin seeds two defaults on first boot* (`admin`/`admin-<serial>`, `user`/`user-<serial>`, serial-derived like the fallback AP passphrase — see the threat model T1/T3 record).
+* *Manage Users is capped at 10 accounts* and every add/reset/delete path funnels through last-admin protection: the final admin can never be deleted or demoted, so the device can never lock itself out of its own administration.
+* *Credential rotation (`UA5`) and user management (`UA6`) are deliberately separate use cases* — rotating the enclosure-label credential is a physical-world act (print a new label), while adding a household member is pure UI.
+* *API docs (`/docs`) are an admin use case.* The dev surface ships default-on for bench work and is one checkbox off for the wall-mounted production unit (`docs_en`), consistent with threat model T4.
+* *Installer* appears only in first-boot/AP-mode territory (Wi-Fi bring-up, initial credential rotation); after cutover the installer is the admin.

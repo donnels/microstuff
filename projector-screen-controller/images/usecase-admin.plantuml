@@ -1,0 +1,49 @@
+@startuml
+title Use Cases - Administration and User Management
+footer (C)2026 Sean Donnellan
+skinparam BackgroundColor #fff/aaf
+skinparam Shadowing 1
+left to right direction
+
+actor "Admin\n(role: admin)" as Admin
+actor "Household User\n(role: user)" as User
+actor "Installer\n(first boot / AP mode)" as Inst
+
+rectangle "Projector Screen Controller (screen-fw)" {
+  usecase "Configure Wi-Fi\n(STA or standalone AP)" as UA1
+  usecase "Configure Motor Timing\nand Direction Invert" as UA2
+  usecase "Configure MQTT / MQTTS\n(broker, CA PEM, prefix)" as UA3
+  usecase "Toggle Services\n(Swagger docs_en, mDNS mdns_en)" as UA4
+  usecase "Rotate Credentials\n(Web users, fallback AP passphrase)" as UA5
+  usecase "Manage Users\n(add, max 10 total)" as UA6
+  usecase "Reset a User's Password" as UA7
+  usecase "Delete a User" as UA8
+  usecase "Run Hardware Self-Test\n(relay dry-click, LED, OLED)" as UA9
+  usecase "Upload A/B Firmware (OTA)\n(auto-rollback)" as UA10
+  usecase "Reboot / Factory Reset" as UA11
+  usecase "Browse API Docs\n(/docs, admin-only, docs_en)" as UA12
+  usecase "Change Own Password" as UA13
+  usecase "Enforce Last-Admin Protection" as UA14
+}
+
+Admin --> UA1
+Admin --> UA2
+Admin --> UA3
+Admin --> UA4
+Admin --> UA5
+Admin --> UA6
+Admin --> UA7
+Admin --> UA8
+UA7 .> UA6 : <<include>>
+UA8 .> UA6 : <<include>>
+UA6 .> UA14 : <<include>>
+UA8 .> UA14 : <<include>>
+Admin --> UA9
+Admin --> UA10
+Admin --> UA11
+Admin --> UA12
+Admin --> UA13
+User --> UA13
+Inst --> UA1
+Inst --> UA5
+@enduml

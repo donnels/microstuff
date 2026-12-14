@@ -1,6 +1,6 @@
 use crate::config::{
     clear_wifi, factory_reset, is_valid_mqtt_prefix, save_config, AppConfig, DEFAULT_MQTT_PREFIX,
-    AP_SSID,
+    AP_SSID, DEVICE_SERIAL,
 };
 use crate::hardware::{ActiveTest, HardwareTest};
 use crate::http_util::{base64_decode, parse_form, wifi_qr_payload};
@@ -9,8 +9,9 @@ use crate::openapi::{OPENAPI_JSON, SWAGGER_HTML};
 use crate::responses::command_response;
 use crate::ui::{
     health_json, html_escape, json_escape, networks_json, render_control_page,
-    render_settings_page, status_json,
+    render_settings_page, render_user_settings_page, status_json,
 };
+use crate::users::{self, Role};
 use anyhow::Result;
 use embedded_svc::http::Method;
 use embedded_svc::io::Write;
@@ -44,12 +45,6 @@ const MAX_SETTINGS_BODY_BYTES: usize = 8192;
 const OTA_CHUNK_BYTES: usize = 4096;
 const OTA_MIN_IMAGE_BYTES: usize = 65536;
 const WIFI_SCAN_THREAD_STACK_BYTES: usize = 8192;
-/// Web-credential length caps (audit X5): everything saveable must load back
-/// with the NVS buffers in config.rs (512), and `user:pass` must fit a Basic
-/// Authorization header under CONFIG_HTTPD_MAX_REQ_HDR_LEN=1024 after base64
-/// encoding (~4/3 size).
-const MAX_WEB_USER_LEN: usize = 64;
-const MAX_WEB_PASS_LEN: usize = 448;
 /// MQTT field length caps — everything saveable must be loadable by config.rs.
 const MAX_MQTT_HOST_LEN: usize = 128;
 const MAX_MQTT_USER_LEN: usize = 64;
@@ -246,22 +241,71 @@ pub fn spawn_captive_dns(ap_ip: Ipv4Addr) {
 // `base64_decode`, `url_decode` and `parse_form` live in the host-testable
 // `crate::http_util` module (audit Q1).
 
-fn is_authorized(req: &Request<&mut EspHttpConnection<'_>>, state: &SharedState) -> bool {
-    // In standalone fallback AP mode, WPA2-Personal (key printed as Niimbot QR on the enclosure)
-    // already gates Wi-Fi association; allow associated AP clients straight into the control UI.
+/// Authenticated identity: the Basic-header username plus the account role.
+/// In standalone fallback AP mode, WPA2-Personal (key printed as Niimbot QR on
+/// the enclosure) already gates Wi-Fi association; allow associated AP clients
+/// straight in as full operators — the accepted posture in contracts.adoc and
+/// the threat model (physical access grants access, by design).
+fn authenticate(
+    req: &Request<&mut EspHttpConnection<'_>>,
+    state: &SharedState,
+) -> Option<(String, Role)> {
     if state.ap_mode.load(Ordering::Relaxed) {
-        return true;
+        return Some(("ap-operator".to_string(), Role::Admin));
     }
-    let (user, pass) = {
-        let c = state.cfg.lock_ok();
-        (c.web_user.clone(), c.web_pass.clone())
-    };
-    let expected = format!("{user}:{pass}");
-    req.header("Authorization")
+    let decoded = req
+        .header("Authorization")
         .and_then(|h| h.strip_prefix("Basic "))
-        .and_then(base64_decode)
-        .map(|decoded| screen_core::constant_time_eq(decoded.as_bytes(), expected.as_bytes()))
-        .unwrap_or(false)
+        .and_then(base64_decode)?;
+    // Per Basic-auth framing the password may itself contain ':' — split on
+    // the first delimiter only.
+    let (user, pass) = decoded.split_once(':')?;
+    let role = {
+        let c = state.cfg.lock_ok();
+        users::authenticate(&c.users, user, pass)?
+    };
+    Some((user.to_string(), role))
+}
+
+/// Gate for any-role routes: returns the identity, or None to be answered
+/// with 401 by the caller.
+fn require_auth(
+    req: &Request<&mut EspHttpConnection<'_>>,
+    state: &SharedState,
+) -> Option<(String, Role)> {
+    authenticate(req, state)
+}
+
+/// Gate for admin-only routes: Ok(username) to proceed; Err(true) means
+/// "authenticated but insufficient role" (403), Err(false) means
+/// unauthenticated (401).
+fn require_admin(
+    req: &Request<&mut EspHttpConnection<'_>>,
+    state: &SharedState,
+) -> std::result::Result<String, bool> {
+    match authenticate(req, state) {
+        Some((user, Role::Admin)) => Ok(user),
+        Some((_user, Role::User)) => Err(true),
+        None => Err(false),
+    }
+}
+
+/// 403 for admin-gated /api/* routes and /openapi.json (JSON error body).
+fn send_forbidden(req: Request<&mut EspHttpConnection<'_>>) -> Result<()> {
+    let mut resp =
+        req.into_response(403, Some("Forbidden"), &[("Content-Type", "application/json")])?;
+    resp.write_all(b"{\"ok\":false,\"error\":\"admin role required\"}")?;
+    Ok(())
+}
+
+/// 403 for admin-gated HTML pages (`/docs`, `/swagger`).
+fn send_forbidden_page(req: Request<&mut EspHttpConnection<'_>>) -> Result<()> {
+    let mut resp =
+        req.into_response(403, Some("Forbidden"), &[("Content-Type", "text/html; charset=utf-8")])?;
+    resp.write_all(
+        b"<!doctype html><html><body style='font-family:sans-serif;background:#111418;color:#e8eef5;padding:2rem'><h3>403 \xe2\x80\x94 Admin role required</h3><p><a href='/' style='color:#4aa3ff'>Back to control page</a></p></body></html>",
+    )?;
+    Ok(())
 }
 
 fn send_unauthorized(req: Request<&mut EspHttpConnection<'_>>) -> Result<()> {
@@ -342,15 +386,15 @@ pub fn start_http_server(state: Arc<SharedState>) -> Result<EspHttpServer<'stati
     {
         let st = state.clone();
         server.fn_handler("/", Method::Get, move |req| -> Result<()> {
-            if !is_authorized(&req, &st) {
+            let Some((caller, role)) = require_auth(&req, &st) else {
                 return send_unauthorized(req);
-            }
+            };
             let ap = st.ap_mode.load(Ordering::Relaxed);
             let (auth_changed, ap_pass_changed) = {
                 let c = st.cfg.lock_ok();
                 (c.auth_changed, c.ap_pass_changed)
             };
-            let html = render_control_page(ap, auth_changed, ap_pass_changed);
+            let html = render_control_page(ap, auth_changed, ap_pass_changed, &caller, role);
             req.into_ok_response()?.write_all(html.as_bytes())?;
             Ok(())
         })?;
@@ -360,12 +404,18 @@ pub fn start_http_server(state: Arc<SharedState>) -> Result<EspHttpServer<'stati
     {
         let st = state.clone();
         server.fn_handler("/settings", Method::Get, move |req| -> Result<()> {
-            if !is_authorized(&req, &st) {
+            // Any authenticated role gets a coherent page: admin config for
+            // admins, own-password-only "settings-lite" for the user role.
+            let Some((caller, role)) = require_auth(&req, &st) else {
                 return send_unauthorized(req);
-            }
-            let c = st.cfg.lock_ok().clone();
-            let nets = st.scanned_networks.lock_ok().clone();
-            let html = render_settings_page(&c, &nets);
+            };
+            let html = if role == Role::Admin {
+                let c = st.cfg.lock_ok().clone();
+                let nets = st.scanned_networks.lock_ok().clone();
+                render_settings_page(&c, &nets, &caller)
+            } else {
+                render_user_settings_page(&caller)
+            };
             req.into_ok_response()?.write_all(html.as_bytes())?;
             Ok(())
         })?;
@@ -375,9 +425,9 @@ pub fn start_http_server(state: Arc<SharedState>) -> Result<EspHttpServer<'stati
     {
         let st = state.clone();
         server.fn_handler("/api/status", Method::Get, move |req| -> Result<()> {
-            if !is_authorized(&req, &st) {
+            let Some((_caller, _role)) = require_auth(&req, &st) else {
                 return send_unauthorized(req);
-            }
+            };
             let body = status_json(&st);
             req.into_response(200, Some("OK"), &[("Content-Type", "application/json")])?
                 .write_all(body.as_bytes())?;
@@ -405,9 +455,9 @@ pub fn start_http_server(state: Arc<SharedState>) -> Result<EspHttpServer<'stati
     {
         let st = state.clone();
         server.fn_handler("/api/command", Method::Post, move |mut req| -> Result<()> {
-            if !is_authorized(&req, &st) {
+            let Some((_caller, _role)) = require_auth(&req, &st) else {
                 return send_unauthorized(req);
-            }
+            };
             let body = read_body(&mut req, MAX_CMD_BODY_BYTES)?;
             let form = parse_form(&body);
             let raw_text = String::from_utf8_lossy(&body);
@@ -444,9 +494,9 @@ pub fn start_http_server(state: Arc<SharedState>) -> Result<EspHttpServer<'stati
     ] {
         let st = state.clone();
         server.fn_handler(path, Method::Post, move |req| -> Result<()> {
-            if !is_authorized(&req, &st) {
+            let Some((_caller, _role)) = require_auth(&req, &st) else {
                 return send_unauthorized(req);
-            }
+            };
             let result = st.enqueue_command(cmd);
             let (code, out) = command_response(&status_json(&st), cmd.as_str(), result);
             req.into_response(code, None, &[("Content-Type", "application/json")])?
@@ -459,8 +509,11 @@ pub fn start_http_server(state: Arc<SharedState>) -> Result<EspHttpServer<'stati
     {
         let st = state.clone();
         server.fn_handler("/api/test", Method::Get, move |req| -> Result<()> {
-            if !is_authorized(&req, &st) {
+            let Some((_caller, role)) = require_auth(&req, &st) else {
                 return send_unauthorized(req);
+            };
+            if role != Role::Admin {
+                return send_forbidden(req);
             }
             let active = st
                 .active_test
@@ -479,8 +532,11 @@ pub fn start_http_server(state: Arc<SharedState>) -> Result<EspHttpServer<'stati
     {
         let st = state.clone();
         server.fn_handler("/api/test", Method::Post, move |mut req| -> Result<()> {
-            if !is_authorized(&req, &st) {
+            let Some((_caller, role)) = require_auth(&req, &st) else {
                 return send_unauthorized(req);
+            };
+            if role != Role::Admin {
+                return send_forbidden(req);
             }
             let body = read_body(&mut req, MAX_CMD_BODY_BYTES)?;
             let form = parse_form(&body);
@@ -506,8 +562,11 @@ pub fn start_http_server(state: Arc<SharedState>) -> Result<EspHttpServer<'stati
     ] {
         let st = state.clone();
         server.fn_handler(path, Method::Post, move |req| -> Result<()> {
-            if !is_authorized(&req, &st) {
+            let Some((_caller, role)) = require_auth(&req, &st) else {
                 return send_unauthorized(req);
+            };
+            if role != Role::Admin {
+                return send_forbidden(req);
             }
             handle_test_request(req, &st, kind)
         })?;
@@ -518,8 +577,11 @@ pub fn start_http_server(state: Arc<SharedState>) -> Result<EspHttpServer<'stati
     for path in ["/api/wifi/list", "/api/wifi/scan"] {
         let st = state.clone();
         server.fn_handler(path, Method::Get, move |req| -> Result<()> {
-            if !is_authorized(&req, &st) {
+            let Some((_caller, role)) = require_auth(&req, &st) else {
                 return send_unauthorized(req);
+            };
+            if role != Role::Admin {
+                return send_forbidden(req);
             }
             let list = st.scanned_networks.lock_ok().clone();
             let body = networks_json(&list, false);
@@ -531,8 +593,11 @@ pub fn start_http_server(state: Arc<SharedState>) -> Result<EspHttpServer<'stati
     {
         let st = state.clone();
         server.fn_handler("/api/wifi/scan", Method::Post, move |req| -> Result<()> {
-            if !is_authorized(&req, &st) {
+            let Some((_caller, role)) = require_auth(&req, &st) else {
                 return send_unauthorized(req);
+            };
+            if role != Role::Admin {
+                return send_forbidden(req);
             }
             // Audit S3: never run the blocking RF scan on the HTTP server task.
             // Trigger the background worker and return the cached list at once;
@@ -555,8 +620,11 @@ pub fn start_http_server(state: Arc<SharedState>) -> Result<EspHttpServer<'stati
     {
         let st = state.clone();
         server.fn_handler("/api/wifi", Method::Post, move |mut req| -> Result<()> {
-            if !is_authorized(&req, &st) {
+            let Some((_caller, role)) = require_auth(&req, &st) else {
                 return send_unauthorized(req);
+            };
+            if role != Role::Admin {
+                return send_forbidden(req);
             }
             let body = read_body(&mut req, 1024)?;
             let form = parse_form(&body);
@@ -603,8 +671,11 @@ pub fn start_http_server(state: Arc<SharedState>) -> Result<EspHttpServer<'stati
     {
         let st = state.clone();
         server.fn_handler("/api/settings", Method::Post, move |mut req| -> Result<()> {
-            if !is_authorized(&req, &st) {
+            let Some((_caller, role)) = require_auth(&req, &st) else {
                 return send_unauthorized(req);
+            };
+            if role != Role::Admin {
+                return send_forbidden(req);
             }
             let body = read_body(&mut req, MAX_SETTINGS_BODY_BYTES)?;
             let form = parse_form(&body);
@@ -719,50 +790,162 @@ pub fn start_http_server(state: Arc<SharedState>) -> Result<EspHttpServer<'stati
         })?;
     }
 
-    // POST /api/auth
+    // ---- User management (UX audit role model) ----
+    // POST /api/users (admin): add an account. Fields: username, password, role=admin|user.
     {
         let st = state.clone();
-        server.fn_handler("/api/auth", Method::Post, move |mut req| -> Result<()> {
-            if !is_authorized(&req, &st) {
-                return send_unauthorized(req);
+        server.fn_handler("/api/users", Method::Post, move |mut req| -> Result<()> {
+            if require_admin(&req, &st).is_err() {
+                // 401 vs 403 decided by whether credentials were valid at all.
+                return match authenticate(&req, &st) {
+                    Some(_) => send_forbidden(req),
+                    None => send_unauthorized(req),
+                };
             }
             let body = read_body(&mut req, MAX_AUTH_BODY_BYTES)?;
             let form = parse_form(&body);
-            let u = form.get("web_user").map(|s| s.trim().to_string()).unwrap_or_default();
-            let p = form.get("web_pass").cloned().unwrap_or_default();
-            if u.is_empty() || p.is_empty() {
-                req.into_response(400, Some("Bad Request"), &[])?
-                    .write_all(b"Username and password required")?;
-                return Ok(());
-            }
-            // Audit X5: cap credential length so the saved value always loads
-            // back (config.rs NVS buffers) and fits a Basic auth header.
-            if u.len() > MAX_WEB_USER_LEN || p.len() > MAX_WEB_PASS_LEN {
-                req.into_response(400, Some("Bad Request"), &[])?
-                    .write_all(b"Username max 64 characters; password max 448 characters")?;
-                return Ok(());
-            }
-            let escaped_user = html_escape(&u);
-            {
+            let username = form.get("username").map(|s| s.trim().to_string()).unwrap_or_default();
+            let password = form.get("password").cloned().unwrap_or_default();
+            let role = form
+                .get("role")
+                .and_then(|r| users::Role::parse(r))
+                .unwrap_or(Role::User);
+            let (code, payload) = {
                 let mut c = st.cfg.lock_ok();
-                c.web_user = u;
-                c.web_pass = p;
-                c.auth_changed = true;
-                save_config(&st.nvs, &c)?;
+                match users::add_user(&mut c.users, &username, &password, role) {
+                    Ok(()) => {
+                        save_config(&st.nvs, &c)?;
+                        (
+                            200u16,
+                            format!(
+                                "{{\"ok\":true,\"username\":\"{}\",\"role\":\"{}\"}}",
+                                json_escape(&username),
+                                role.as_str()
+                            ),
+                        )
+                    }
+                    Err(e) => (400u16, format!("{{\"ok\":false,\"error\":\"{}\"}}", json_escape(&e))),
+                }
+            };
+            req.into_response(
+                code,
+                if code == 200 { Some("OK") } else { Some("Bad Request") },
+                &[("Content-Type", "application/json")],
+            )?
+            .write_all(payload.as_bytes())?;
+            Ok(())
+        })?;
+    }
+
+    // POST /api/users/delete (admin): field username. The caller identity from
+    // the Basic header enforces "no deleting your own account" server-side.
+    {
+        let st = state.clone();
+        server.fn_handler("/api/users/delete", Method::Post, move |mut req| -> Result<()> {
+            let caller = match require_admin(&req, &st) {
+                Ok(u) => u,
+                Err(true) => return send_forbidden(req),
+                Err(false) => return send_unauthorized(req),
+            };
+            let body = read_body(&mut req, MAX_AUTH_BODY_BYTES)?;
+            let form = parse_form(&body);
+            let username = form.get("username").map(|s| s.trim().to_string()).unwrap_or_default();
+            let (code, payload) = {
+                let mut c = st.cfg.lock_ok();
+                match users::delete_user(&mut c.users, &caller, &username) {
+                    Ok(()) => {
+                        save_config(&st.nvs, &c)?;
+                        (200u16, format!("{{\"ok\":true,\"deleted\":\"{}\"}}", json_escape(&username)))
+                    }
+                    Err(e) => (400u16, format!("{{\"ok\":false,\"error\":\"{}\"}}", json_escape(&e))),
+                }
+            };
+            req.into_response(
+                code,
+                if code == 200 { Some("OK") } else { Some("Bad Request") },
+                &[("Content-Type", "application/json")],
+            )?
+            .write_all(payload.as_bytes())?;
+            Ok(())
+        })?;
+    }
+
+    // POST /api/users/reset (admin): fields username, password.
+    {
+        let st = state.clone();
+        server.fn_handler("/api/users/reset", Method::Post, move |mut req| -> Result<()> {
+            if require_admin(&req, &st).is_err() {
+                return match authenticate(&req, &st) {
+                    Some(_) => send_forbidden(req),
+                    None => send_unauthorized(req),
+                };
             }
-            let msg = format!(
-                "<!doctype html><html><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>\
-<meta http-equiv='refresh' content='4;url=/settings'><title>Credentials Updated</title>\
-<style>body{{margin:0 auto;max-width:560px;padding:2rem 1rem;font-family:system-ui,-apple-system,sans-serif;background:#101418;color:#e7edf4;line-height:1.5}}\
-.card{{background:#181e24;border:1px solid #2a333d;border-radius:8px;padding:1.25rem}}a.btn{{display:inline-block;margin-top:1rem;padding:.6rem 1rem;border-radius:6px;background:#0f62fe;color:#fff;text-decoration:none;font-weight:600}}</style></head>\
-<body><div class='card'><h2>Web UI Credentials Updated</h2>\
-<p>Saved new credentials for user <strong>{escaped_user}</strong>.</p>\
-<p>You are being logged out of your previous session. Please log in again with your new password.</p>\
-<p style='color:#98a4b2;font-size:.9rem'>Redirecting to Settings in 4 seconds...</p>\
-<a class='btn' href='/settings'>Log in again now</a></div></body></html>"
-            );
-            req.into_response(200, Some("OK"), &[("Content-Type", "text/html; charset=utf-8")])?
-                .write_all(msg.as_bytes())?;
+            let body = read_body(&mut req, MAX_AUTH_BODY_BYTES)?;
+            let form = parse_form(&body);
+            let username = form.get("username").map(|s| s.trim().to_string()).unwrap_or_default();
+            let password = form.get("password").cloned().unwrap_or_default();
+            let (code, payload) = {
+                let mut c = st.cfg.lock_ok();
+                let target_role = c.users.iter().find(|u| u.username == username).map(|u| u.role);
+                match users::reset_password(&mut c.users, &username, &password) {
+                    Ok(()) => {
+                        // auth_chg semantics: flag once an ADMIN password moved
+                        // off its serial-derived default (banner clears).
+                        if target_role == Some(Role::Admin)
+                            && password != format!("admin-{DEVICE_SERIAL}")
+                        {
+                            c.auth_changed = true;
+                        }
+                        save_config(&st.nvs, &c)?;
+                        (200u16, format!("{{\"ok\":true,\"reset\":\"{}\"}}", json_escape(&username)))
+                    }
+                    Err(e) => (400u16, format!("{{\"ok\":false,\"error\":\"{}\"}}", json_escape(&e))),
+                }
+            };
+            req.into_response(
+                code,
+                if code == 200 { Some("OK") } else { Some("Bad Request") },
+                &[("Content-Type", "application/json")],
+            )?
+            .write_all(payload.as_bytes())?;
+            Ok(())
+        })?;
+    }
+
+    // POST /api/password (any authenticated user): change the CALLER's own
+    // password; identity comes from the Basic header, never the form.
+    {
+        let st = state.clone();
+        server.fn_handler("/api/password", Method::Post, move |mut req| -> Result<()> {
+            let Some((caller, role)) = require_auth(&req, &st) else {
+                return send_unauthorized(req);
+            };
+            let body = read_body(&mut req, MAX_AUTH_BODY_BYTES)?;
+            let form = parse_form(&body);
+            let new_password = form.get("new_password").cloned().unwrap_or_default();
+            let (code, payload) = {
+                let mut c = st.cfg.lock_ok();
+                match users::set_password(&mut c.users, &caller, &new_password) {
+                    Ok(()) => {
+                        if role == Role::Admin && new_password != format!("admin-{DEVICE_SERIAL}") {
+                            c.auth_changed = true;
+                        }
+                        save_config(&st.nvs, &c)?;
+                        (
+                            200u16,
+                            "{\"ok\":true,\"message\":\"password updated; log in again with the new password\"}"
+                                .to_string(),
+                        )
+                    }
+                    Err(e) => (400u16, format!("{{\"ok\":false,\"error\":\"{}\"}}", json_escape(&e))),
+                }
+            };
+            req.into_response(
+                code,
+                if code == 200 { Some("OK") } else { Some("Bad Request") },
+                &[("Content-Type", "application/json")],
+            )?
+            .write_all(payload.as_bytes())?;
             Ok(())
         })?;
     }
@@ -771,8 +954,11 @@ pub fn start_http_server(state: Arc<SharedState>) -> Result<EspHttpServer<'stati
     {
         let st = state.clone();
         server.fn_handler("/api/ap-auth", Method::Post, move |mut req| -> Result<()> {
-            if !is_authorized(&req, &st) {
+            let Some((_caller, role)) = require_auth(&req, &st) else {
                 return send_unauthorized(req);
+            };
+            if role != Role::Admin {
+                return send_forbidden(req);
             }
             let body = read_body(&mut req, MAX_AUTH_BODY_BYTES)?;
             let form = parse_form(&body);
@@ -814,8 +1000,11 @@ pub fn start_http_server(state: Arc<SharedState>) -> Result<EspHttpServer<'stati
     {
         let st = state.clone();
         server.fn_handler("/update", Method::Post, move |mut req| -> Result<()> {
-            if !is_authorized(&req, &st) {
+            let Some((_caller, role)) = require_auth(&req, &st) else {
                 return send_unauthorized(req);
+            };
+            if role != Role::Admin {
+                return send_forbidden(req);
             }
             let _ = st.cmd_tx.send(Command::Stop);
             info!("OTA upload started");
@@ -864,8 +1053,11 @@ pub fn start_http_server(state: Arc<SharedState>) -> Result<EspHttpServer<'stati
     {
         let st = state.clone();
         server.fn_handler("/api/reboot", Method::Post, move |req| -> Result<()> {
-            if !is_authorized(&req, &st) {
+            let Some((_caller, role)) = require_auth(&req, &st) else {
                 return send_unauthorized(req);
+            };
+            if role != Role::Admin {
+                return send_forbidden(req);
             }
             let _ = st.cmd_tx.send(Command::Stop);
             req.into_ok_response()?.write_all(b"Rebooting...")?;
@@ -876,8 +1068,11 @@ pub fn start_http_server(state: Arc<SharedState>) -> Result<EspHttpServer<'stati
     {
         let st = state.clone();
         server.fn_handler("/api/factory-reset", Method::Post, move |req| -> Result<()> {
-            if !is_authorized(&req, &st) {
+            let Some((_caller, role)) = require_auth(&req, &st) else {
                 return send_unauthorized(req);
+            };
+            if role != Role::Admin {
+                return send_forbidden(req);
             }
             let _ = st.cmd_tx.send(Command::Stop);
             factory_reset(&st.nvs)?;
@@ -898,8 +1093,11 @@ pub fn start_http_server(state: Arc<SharedState>) -> Result<EspHttpServer<'stati
             if !st.cfg.lock_ok().docs_enabled {
                 return send_not_found(req);
             }
-            if !is_authorized(&req, &st) {
+            let Some((_caller, role)) = require_auth(&req, &st) else {
                 return send_unauthorized(req);
+            };
+            if role != Role::Admin {
+                return send_forbidden(req);
             }
             req.into_response(200, Some("OK"), &[("Content-Type", "application/json")])?
                 .write_all(OPENAPI_JSON.as_bytes())?;
@@ -912,8 +1110,11 @@ pub fn start_http_server(state: Arc<SharedState>) -> Result<EspHttpServer<'stati
             if !st.cfg.lock_ok().docs_enabled {
                 return send_not_found(req);
             }
-            if !is_authorized(&req, &st) {
+            let Some((_caller, role)) = require_auth(&req, &st) else {
                 return send_unauthorized(req);
+            };
+            if role != Role::Admin {
+                return send_forbidden_page(req);
             }
             req.into_response(200, Some("OK"), &[("Content-Type", "text/html; charset=utf-8")])?
                 .write_all(SWAGGER_HTML.as_bytes())?;

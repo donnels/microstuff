@@ -124,17 +124,30 @@ textarea{font-family:ui-monospace,monospace;font-size:.8rem}
 .stat{font-size:1.45rem;font-weight:700}.muted{color:var(--muted);font-size:.85rem}
 </style>"#;
 
-pub fn render_control_page(ap_mode: bool, auth_changed: bool, ap_pass_changed: bool) -> String {
+pub fn render_control_page(
+    ap_mode: bool,
+    auth_changed: bool,
+    ap_pass_changed: bool,
+    caller: &str,
+    role: crate::users::Role,
+) -> String {
+    // Admin affordances (Settings/API nav links) are hidden for the user role
+    // rather than shown to 403 — per the UX audit a user never hits a 403 page.
+    let admin_links = if role == crate::users::Role::Admin {
+        "<a href='/settings'>Settings</a><a href='/docs'>API</a>"
+    } else {
+        ""
+    };
     let banner = if ap_mode {
         format!("<div class='warn'><strong>Locked standalone AP mode ({AP_SSID} · WPA2):</strong> Works without LAN Wi-Fi. Drive the screen directly here, or join a Wi-Fi network in <a href='/settings'>Settings</a>.</div>")
     } else if !auth_changed || !ap_pass_changed {
-        "<div class='warn'><strong>Default credential active:</strong> Rotate Web UI password and fallback AP passphrase in <a href='/settings'>Settings</a> (write down or print a label/QR for the enclosure side).</div>".to_string()
+        "<div class='warn'><strong>Default credentials active:</strong> Rotate BOTH serial-default passwords (admin and user, printed on the enclosure label) in <a href='/settings'>Settings</a> — write down or print a label/QR for the enclosure side.</div>".to_string()
     } else {
         String::new()
     };
     format!(
         "<!doctype html><html><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>Projector Screen</title>{CSS}</head>\
-<body><nav><strong>Projector Screen (Rust)</strong><div><a href='/'>Control</a><a href='/settings'>Settings</a><a href='/docs'>API</a></div></nav>{banner}\
+<body><nav><strong>Projector Screen (Rust)</strong> <span class='muted'>&middot; {} ({})</span><div><a href='/'>Control</a>{admin_links}</div></nav>{banner}\
 <div class='card'><div class='muted'>Commanded State (physical limit switches &amp; manual toggles are unobserved)</div>\
 <div class='stat' id='st'>--</div><div class='muted' id='meta'>loading...</div></div>\
 <div class='card'><div class='btns'>\
@@ -151,11 +164,13 @@ async function poll(){{try{{const r=await fetch('/api/status',{{cache:'no-store'
 document.getElementById('st').textContent=d.fault?'FAULT (motion inhibited)':d.state+(d.remaining_ms>0?' ('+(d.remaining_ms/1000).toFixed(1)+'s)':'');\
 document.getElementById('meta').textContent=(d.fault?'Fault: '+d.fault+' | ':'')+'Last: '+d.last_event+' | '+(d.ap_mode?'AP ':'STA ')+d.ip+' | MQTT: '+d.mqtt+' | Up/Dn: '+d.up_max_s+'s/'+d.down_max_s+'s | Jog: '+d.jog_ms+'ms | Invert: '+(d.invert_dir?'ON':'OFF')+' | OLED: '+(d.oled?'YES':'NO')+' | Slot: '+d.ota_slot;\
 }}catch(e){{document.getElementById('meta').textContent='Status error: '+e.message;}}}}poll();setInterval(poll,1000);\
-</script></body></html>"
+</script></body></html>",
+        html_escape(caller),
+        role.as_str(),
     )
 }
 
-pub fn render_settings_page(c: &AppConfig, nets: &[ScannedNetwork]) -> String {
+pub fn render_settings_page(c: &AppConfig, nets: &[ScannedNetwork], caller: &str) -> String {
     let mut net_btns = String::new();
     for n in nets {
         let esc = html_escape(&n.ssid);
@@ -173,6 +188,15 @@ pub fn render_settings_page(c: &AppConfig, nets: &[ScannedNetwork]) -> String {
     let tls_chk = if c.mqtt_tls { " checked" } else { "" };
     let docs_chk = if c.docs_enabled { " checked" } else { "" };
     let mdns_chk = if c.mdns_enabled { " checked" } else { "" };
+    // User management list: username + role only, never passwords.
+    let mut user_rows = String::new();
+    for u in &c.users {
+        let esc = html_escape(&u.username);
+        user_rows.push_str(&format!(
+            "<div class='row' style='justify-content:space-between;align-items:center'><span><strong>{esc}</strong> <span class='muted'>({})</span></span><span><button type='button' class='sec' onclick=\"resetUser('{esc}')\">Reset PW</button> <button type='button' class='stop' onclick=\"deleteUser('{esc}')\">Delete</button></span></div>",
+            u.role.as_str()
+        ));
+    }
     let ap_status = if c.ap_pass_changed {
         "Custom WPA2 passphrase set"
     } else {
@@ -209,10 +233,15 @@ pub fn render_settings_page(c: &AppConfig, nets: &[ScannedNetwork]) -> String {
 <label class='chk'><input name='docs_en' type='checkbox' value='1'{docs_chk}> Serve API docs (/docs, /swagger, /openapi.json) — applies immediately; off returns 404</label>\
 <label class='chk'><input name='mdns_en' type='checkbox' value='1'{mdns_chk}> Advertise mDNS (projector-screen.local) — applies after reboot</label>\
 <div style='margin-top:.8rem'><button type='submit'>Save Settings (reboots if MQTT changed)</button></div></form></div>\
-<div class='card'><h3>Web UI Credentials (LAN STA Basic Auth)</h3><form method='POST' action='/api/auth'>\
-<div class='row'><label>Username<input name='web_user' type='text' value='{}' required></label>\
-<label>New Password<input name='web_pass' type='password' required></label></div>\
-<div style='margin-top:.8rem'><button type='submit'>Update Web Credentials</button></div></form></div>\
+<div class='card'><h3>Users (Max 10 &mdash; admin configures, user controls)</h3>\
+{user_rows}\
+<div class='row' style='margin-top:.6rem'><label>Username<input id='nu_name' type='text' maxlength='32'></label>\
+<label>Password<input id='nu_pass' type='password'></label>\
+<label>Role<select id='nu_role'><option value='user'>user</option><option value='admin'>admin</option></select></label></div>\
+<button type='button' onclick='addUser()'>Add User</button> <span id='umsg' class='muted'></span></div>\
+<div class='card'><h3>My Password (signed in as {caller})</h3>\
+<label>New Password<input id='mypw' type='password'></label>\
+<button type='button' onclick='changeMyPassword()'>Change My Password</button> <span id='pmsg' class='muted'></span></div>\
 <div class='card'><h3>Locked Fallback AP (WPA2) &amp; Enclosure Label</h3>\
 <p class='muted'>SSID: <code>{AP_SSID}</code> · Security: <strong>WPA2-Personal</strong> ({ap_status}). Never fails open. Write down the passphrase or print a Wi-Fi QR label (<code>WIFI:T:WPA;S:{AP_SSID};P:&lt;passphrase&gt;;;</code>) for the enclosure side.</p>\
 <form method='POST' action='/api/ap-auth'>\
@@ -249,7 +278,13 @@ for(const n of d.networks){{const b=document.createElement('button');b.type='but
 b.style='text-align:left;padding:.5rem .7rem;font-size:.9rem';b.onclick=()=>pickWifi(n.ssid);\
 const st=document.createElement('strong');st.textContent=n.ssid;b.appendChild(st);\
 const sp=document.createElement('span');sp.className='muted';sp.textContent=' ('+n.rssi+' dBm · '+n.auth+')';b.appendChild(sp);box.appendChild(b);}}\
-if(d.scanning){{const n=document.createElement('span');n.className='muted';n.textContent='Live scan running - click Scan Networks again in a few seconds for fresh results.';box.appendChild(n);}}}}catch(e){{box.innerHTML='<span class=\"muted\">Scan failed: '+e+'</span>';}}}}</script>\
+if(d.scanning){{const n=document.createElement('span');n.className='muted';n.textContent='Live scan running - click Scan Networks again in a few seconds for fresh results.';box.appendChild(n);}}}}catch(e){{box.innerHTML='<span class=\"muted\">Scan failed: '+e+'</span>';}}}}\
+async function postJson(path,data){{const r=await fetch(path,{{method:'POST',headers:{{'Content-Type':'application/x-www-form-urlencoded'}},body:new URLSearchParams(data)}});const d=await r.json().catch(()=>({{ok:false,error:'HTTP '+r.status}}));return d;}}\
+async function addUser(){{const d=await postJson('/api/users',{{username:nu_name.value.trim(),password:nu_pass.value,role:nu_role.value}});if(d.ok){{location.reload();}}else{{document.getElementById('umsg').textContent='Error: '+(d.error||'failed');}}}}\
+async function resetUser(u){{const p=prompt('New password for '+u);if(!p)return;const d=await postJson('/api/users/reset',{{username:u,password:p}});document.getElementById('umsg').textContent=d.ok?('Password updated for '+u):('Error: '+(d.error||'failed'));}}\
+async function deleteUser(u){{if(!confirm('Delete user '+u+'?'))return;const d=await postJson('/api/users/delete',{{username:u}});if(d.ok){{location.reload();}}else{{document.getElementById('umsg').textContent='Error: '+(d.error||'failed');}}}}\
+async function changeMyPassword(){{const pw=document.getElementById('mypw').value;const d=await postJson('/api/password',{{new_password:pw}});document.getElementById('pmsg').textContent=d.ok?'Password updated - please log in again.':('Error: '+(d.error||'failed'));}}\
+</script>\
 </body></html>",
         html_escape(&c.wifi_ssid),
         c.timing.up_max_s,
@@ -260,6 +295,25 @@ if(d.scanning){{const n=document.createElement('span');n.className='muted';n.tex
         html_escape(&c.mqtt_user),
         html_escape(&c.mqtt_prefix),
         html_escape(&c.mqtt_ca_pem),
-        html_escape(&c.web_user),
+    )
+}
+
+/// Settings-lite page for the `user` role: only the own-password form, so a
+/// user hitting /settings gets something coherent instead of a 403. All
+/// configuration remains admin-only (see `render_settings_page`).
+pub fn render_user_settings_page(caller: &str) -> String {
+    let esc = html_escape(caller);
+    format!(
+        "<!doctype html><html><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>Settings · Projector Screen</title>{CSS}</head>\
+<body><nav><strong>Settings</strong> <span class='muted'>&middot; {esc} (user)</span><div><a href='/'>Control</a></div></nav>\
+<div class='card'><h3>My Password</h3>\
+<p class='muted'>Device configuration (Wi-Fi, MQTT, users) is managed by an admin account. You can change your own password here.</p>\
+<label>New Password<input id='mypw' type='password'></label>\
+<button type='button' onclick='changeMyPassword()'>Change My Password</button> <span id='pmsg' class='muted'></span></div>\
+<script>\
+async function postJson(path,data){{const r=await fetch(path,{{method:'POST',headers:{{'Content-Type':'application/x-www-form-urlencoded'}},body:new URLSearchParams(data)}});const d=await r.json().catch(()=>({{ok:false,error:'HTTP '+r.status}}));return d;}}\
+async function changeMyPassword(){{const pw=document.getElementById('mypw').value;const d=await postJson('/api/password',{{new_password:pw}});document.getElementById('pmsg').textContent=d.ok?'Password updated - please log in again.':('Error: '+(d.error||'failed'));}}\
+</script>\
+</body></html>",
     )
 }

@@ -201,6 +201,8 @@ Provided *"AS IS"* with no warranty and no liability to the fullest extent permi
 :bookflag:
 include::requirements.adoc[leveloffset=+1]
 
+include::use-cases.adoc[leveloffset=+1]
+
 include::contracts.adoc[leveloffset=+1]
 
 include::threat-model.adoc[leveloffset=+1]

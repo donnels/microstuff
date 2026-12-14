@@ -22,9 +22,10 @@ container_host run --rm "${USERNS_ARGS[@]}" \
   -v "$PROJ_ROOT/crates/screen-core:/work:ro,Z" \
   -v "$PROJ_ROOT/crates/screen-fw/src/responses.rs:/responses.rs:ro,Z" \
   -v "$PROJ_ROOT/crates/screen-fw/src/http_util.rs:/http_util.rs:ro,Z" \
+  -v "$PROJ_ROOT/crates/screen-fw/src/users.rs:/users.rs:ro,Z" \
   -w /work \
   "$IDF_RUST_IMAGE" \
-  bash -c 'set -euo pipefail; cargo test --locked -- --nocapture; rustc --test /responses.rs -o /tmp/http-tests; /tmp/http-tests; rustc --test /http_util.rs -o /tmp/http-util-tests; /tmp/http-util-tests'
+  bash -c 'set -euo pipefail; cargo test --locked -- --nocapture; rustc --test /responses.rs -o /tmp/http-tests; /tmp/http-tests; rustc --test /http_util.rs -o /tmp/http-util-tests; /tmp/http-util-tests; rustc --test /users.rs -o /tmp/users-tests; /tmp/users-tests'
 
 python3 - "$PROJ_ROOT/crates/screen-fw/src/openapi.rs" <<'PY'
 import json

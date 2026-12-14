@@ -8,6 +8,7 @@ mod mqtt;
 mod openapi;
 mod responses;
 mod ui;
+mod users;
 mod web;
 
 use anyhow::Result;

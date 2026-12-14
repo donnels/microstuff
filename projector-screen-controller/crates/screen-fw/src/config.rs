@@ -3,6 +3,8 @@ use esp_idf_svc::nvs::{EspDefaultNvsPartition, EspNvs, NvsDefault};
 use log::warn;
 use screen_core::TimingConfig;
 
+use crate::users;
+
 pub const NVS_NAMESPACE: &str = "screen";
 pub const DEFAULT_HOSTNAME: &str = "projector-screen";
 pub const AP_SSID: &str = "motor-setup";
@@ -17,15 +19,16 @@ pub const DEFAULT_WEB_PASS: &str = concat!("motor-", env!("DEVICE_SERIAL"));
 pub const DEFAULT_MQTT_PREFIX: &str = "projector-screen";
 pub const DEFAULT_MQTT_PORT: u16 = 1883;
 
+/// Runtime device serial (threat model T1): same value `build.rs` injects at
+/// compile time; used to seed the serial-derived default credentials.
+pub const DEVICE_SERIAL: &str = env!("DEVICE_SERIAL");
+
 #[derive(Debug, Clone)]
 pub struct AppConfig {
     pub wifi_ssid: String,
     pub wifi_pass: String,
     pub ap_pass: String,
     pub ap_pass_changed: bool,
-    pub web_user: String,
-    pub web_pass: String,
-    pub auth_changed: bool,
     pub mqtt_enabled: bool,
     pub mqtt_tls: bool,
     pub mqtt_host: String,
@@ -39,6 +42,17 @@ pub struct AppConfig {
     pub docs_enabled: bool,
     /// Threat model "what else": advertise mDNS. Takes effect on reboot.
     pub mdns_enabled: bool,
+    /// Multi-user accounts (UX audit role model). Kept here so every save
+    /// path persists the whole configuration atomically.
+    pub users: Vec<users::UserEntry>,
+    /// Legacy single-credential pair, kept ONLY to migrate pre-multi-user
+    /// devices on first load (never written back by `save_config`).
+    pub web_user: String,
+    pub web_pass: String,
+    /// True once any ADMIN password was changed from its serial-derived
+    /// default (set by the password/reset endpoints); drives the
+    /// default-credential warning banner. Reused from the single-user era.
+    pub auth_changed: bool,
     pub timing: TimingConfig,
 }
 
@@ -49,9 +63,6 @@ impl Default for AppConfig {
             wifi_pass: String::new(),
             ap_pass: DEFAULT_AP_PASS.to_string(),
             ap_pass_changed: false,
-            web_user: DEFAULT_WEB_USER.to_string(),
-            web_pass: DEFAULT_WEB_PASS.to_string(),
-            auth_changed: false,
             mqtt_enabled: false,
             mqtt_tls: false,
             mqtt_host: String::new(),
@@ -62,6 +73,10 @@ impl Default for AppConfig {
             mqtt_ca_pem: String::new(),
             docs_enabled: true,
             mdns_enabled: true,
+            users: users::seed_defaults(DEVICE_SERIAL),
+            web_user: String::new(),
+            web_pass: String::new(),
+            auth_changed: false,
             timing: TimingConfig::default(),
         }
     }
@@ -108,7 +123,7 @@ fn get_bool(nvs: &EspNvs<NvsDefault>, key: &str, default: bool) -> bool {
 }
 
 pub fn load_config(nvs_part: &EspDefaultNvsPartition) -> Result<AppConfig> {
-    let nvs = EspNvs::new(nvs_part.clone(), NVS_NAMESPACE, true)?;
+    let mut nvs = EspNvs::new(nvs_part.clone(), NVS_NAMESPACE, true)?;
     let mut cfg = AppConfig::default();
 
     if let Some(v) = get_str(&nvs, "wifi_ssid", NVS_STR_LOAD_LEN) {
@@ -123,6 +138,8 @@ pub fn load_config(nvs_part: &EspDefaultNvsPartition) -> Result<AppConfig> {
         }
     }
     cfg.ap_pass_changed = get_bool(&nvs, "ap_chg", false);
+    // Legacy single-credential pair: read only for migration (see below),
+    // never written back by `save_config`.
     if let Some(v) = get_str(&nvs, "web_user", NVS_STR_LOAD_LEN) {
         if !v.is_empty() {
             cfg.web_user = v;
@@ -133,6 +150,8 @@ pub fn load_config(nvs_part: &EspDefaultNvsPartition) -> Result<AppConfig> {
             cfg.web_pass = v;
         }
     }
+    // auth_chg semantics (multi-user era): true once any ADMIN password was
+    // changed away from its serial-derived default; drives the warning banner.
     cfg.auth_changed = get_bool(&nvs, "auth_chg", false);
     cfg.mqtt_enabled = get_bool(&nvs, "mqtt_en", false);
     cfg.mqtt_tls = get_bool(&nvs, "mqtt_tls", false);
@@ -165,6 +184,47 @@ pub fn load_config(nvs_part: &EspDefaultNvsPartition) -> Result<AppConfig> {
     cfg.docs_enabled = get_bool(&nvs, "docs_en", true);
     cfg.mdns_enabled = get_bool(&nvs, "mdns_en", true);
 
+    // Multi-user store (UX audit role model). NVS layout: `u_count` (u8) plus
+    // `u<idx>_name` / `u<idx>_pass` / `u<idx>_role` (u8: 0=admin, 1=user) for
+    // idx 0..9. All strings load through the shared 512-byte `NVS_STR_LOAD_LEN`
+    // buffer (audit X5 discipline); an over-length or missing entry is dropped
+    // with a warning rather than silently truncated.
+    let count = nvs.get_u8("u_count")?.unwrap_or(0).min(users::MAX_USERS as u8) as usize;
+    let mut loaded: Vec<users::UserEntry> = Vec::with_capacity(count);
+    for i in 0..count {
+        let name = get_str(&nvs, &format!("u{i}_name"), NVS_STR_LOAD_LEN).unwrap_or_default();
+        let pass = get_str(&nvs, &format!("u{i}_pass"), NVS_STR_LOAD_LEN).unwrap_or_default();
+        let role = users::Role::from_u8(nvs.get_u8(&format!("u{i}_role"))?.unwrap_or(0));
+        if name.is_empty() || pass.is_empty() {
+            warn!("NVS user slot {i} incomplete; skipping entry");
+            continue;
+        }
+        loaded.push(users::UserEntry {
+            username: name,
+            password: pass,
+            role,
+        });
+    }
+
+    // Seeding + migration: an empty store seeds the two serial-derived
+    // defaults. A device upgrading from the single-credential era additionally
+    // migrates its legacy `web_user`/`web_pass` pair as an admin (skipped when
+    // it still holds the serial defaults — those are seeded anyway), then the
+    // legacy keys are cleared so migration runs exactly once.
+    if loaded.is_empty() {
+        loaded = users::seed_defaults(DEVICE_SERIAL);
+    }
+    if !cfg.web_user.is_empty() || !cfg.web_pass.is_empty() {
+        let is_serial_default =
+            cfg.web_user == DEFAULT_WEB_USER && cfg.web_pass == DEFAULT_WEB_PASS;
+        if !is_serial_default {
+            users::migrate_legacy(&mut loaded, &cfg.web_user, &cfg.web_pass);
+        }
+        let _ = nvs.remove("web_user");
+        let _ = nvs.remove("web_pass");
+    }
+    cfg.users = loaded;
+
     let up_max_s = nvs.get_u16("up_max_s")?.unwrap_or(cfg.timing.up_max_s);
     let down_max_s = nvs.get_u16("dn_max_s")?.unwrap_or(cfg.timing.down_max_s);
     let jog_ms = nvs.get_u16("jog_ms")?.unwrap_or(cfg.timing.jog_ms);
@@ -193,8 +253,21 @@ pub fn save_config(nvs_part: &EspDefaultNvsPartition, cfg: &AppConfig) -> Result
     };
     nvs.set_str("ap_pass", safe_ap_pass)?;
     nvs.set_u8("ap_chg", u8::from(cfg.ap_pass_changed))?;
-    nvs.set_str("web_user", &cfg.web_user)?;
-    nvs.set_str("web_pass", &cfg.web_pass)?;
+    // Multi-user store: write the live accounts and clear any stale
+    // higher-index slots left by a previously larger store. The legacy
+    // `web_user`/`web_pass` keys are deliberately NOT rewritten — migration
+    // removes them at load (see `load_config`).
+    nvs.set_u8("u_count", cfg.users.len().min(users::MAX_USERS) as u8)?;
+    for (i, u) in cfg.users.iter().take(users::MAX_USERS).enumerate() {
+        nvs.set_str(&format!("u{i}_name"), &u.username)?;
+        nvs.set_str(&format!("u{i}_pass"), &u.password)?;
+        nvs.set_u8(&format!("u{i}_role"), u.role.to_u8())?;
+    }
+    for i in cfg.users.len().min(users::MAX_USERS)..users::MAX_USERS {
+        let _ = nvs.remove(&format!("u{i}_name"));
+        let _ = nvs.remove(&format!("u{i}_pass"));
+        let _ = nvs.remove(&format!("u{i}_role"));
+    }
     nvs.set_u8("auth_chg", u8::from(cfg.auth_changed))?;
     nvs.set_u8("mqtt_en", u8::from(cfg.mqtt_enabled))?;
     nvs.set_u8("mqtt_tls", u8::from(cfg.mqtt_tls))?;
@@ -240,6 +313,37 @@ pub fn factory_reset(nvs_part: &EspDefaultNvsPartition) -> Result<()> {
         "mqtt_ca",
         "docs_en",
         "mdns_en",
+        "u_count",
+        "u0_name",
+        "u0_pass",
+        "u0_role",
+        "u1_name",
+        "u1_pass",
+        "u1_role",
+        "u2_name",
+        "u2_pass",
+        "u2_role",
+        "u3_name",
+        "u3_pass",
+        "u3_role",
+        "u4_name",
+        "u4_pass",
+        "u4_role",
+        "u5_name",
+        "u5_pass",
+        "u5_role",
+        "u6_name",
+        "u6_pass",
+        "u6_role",
+        "u7_name",
+        "u7_pass",
+        "u7_role",
+        "u8_name",
+        "u8_pass",
+        "u8_role",
+        "u9_name",
+        "u9_pass",
+        "u9_role",
         "up_max_s",
         "dn_max_s",
         "jog_ms",

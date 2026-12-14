@@ -1,11 +1,11 @@
-/// OpenAPI 3.0.3 specification served at GET /openapi.json (authenticated on STA;
-/// 404 for every request while the `docs_en` configuration flag is off).
+/// OpenAPI 3.0.3 specification served at GET /openapi.json (admin role on STA;
+/// 404 for every request while the `docs_en` configuration flag is off, before auth).
 pub const OPENAPI_JSON: &str = r##"{
   "openapi": "3.0.3",
   "info": {
     "title": "Projector Screen Controller API",
     "version": "1.0.0",
-    "description": "ESP32_Relay_AC_X2 (Rust / ESP-IDF) controller for motorized 220VAC projector screen with series relay interlock, A/B OTA rollback, and safe hardware self-tests."
+    "description": "ESP32_Relay_AC_X2 (Rust / ESP-IDF) controller for motorized 220VAC projector screen with series relay interlock, A/B OTA rollback, and safe hardware self-tests. Access is role-based: any authenticated user may read status and issue motion commands; configuration, Wi-Fi, self-tests, OTA, and user management require the admin role."
   },
   "components": {
     "securitySchemes": {
@@ -143,8 +143,8 @@ pub const OPENAPI_JSON: &str = r##"{
       },
       "post": {
         "tags": ["Self-Test"],
-        "summary": "Run named hardware self-test",
-        "description": "Relay 1 (Power) stays strictly OFF during all self-tests. Body: `target=led|neopixel|oled|relay_dir|all` or plain text.",
+        "summary": "Run named hardware self-test (admin only)",
+        "description": "Relay 1 (Power) stays strictly OFF during all self-tests. Body: `target=led|neopixel|oled|relay_dir|all` or plain text. Requires the admin role; a non-admin caller receives 403.",
         "requestBody": {
           "required": true,
           "content": {
@@ -225,8 +225,8 @@ pub const OPENAPI_JSON: &str = r##"{
       },
       "post": {
         "tags": ["Wi-Fi"],
-        "summary": "Trigger asynchronous live Wi-Fi scan",
-        "description": "Starts a background 2.4 GHz RF scan (works in both LAN STA and standalone AP+STA mode) on a dedicated worker thread and returns immediately — this endpoint never blocks. Returns 202 if a new scan was started, or 200 if one is already in progress; the body reports the current cached list and a \"scanning\" flag. Poll GET /api/wifi or GET /api/wifi/list until \"scanning\" is false to read the updated results.",
+        "summary": "Trigger asynchronous live Wi-Fi scan (admin only)",
+        "description": "Starts a background 2.4 GHz RF scan (works in both LAN STA and standalone AP+STA mode) on a dedicated worker thread and returns immediately — this endpoint never blocks. Returns 202 if a new scan was started, or 200 if one is already in progress; the body reports the current cached list and a \"scanning\" flag. Poll GET /api/wifi or GET /api/wifi/list until \"scanning\" is false to read the updated results. Requires the admin role; a non-admin caller receives 403.",
         "responses": {
           "202": { "description": "Scan started; body contains cached networks plus a \"scanning\": true flag" },
           "200": { "description": "A scan was already running; body contains cached networks plus a \"scanning\": true flag" }
@@ -236,8 +236,8 @@ pub const OPENAPI_JSON: &str = r##"{
     "/api/ap-auth": {
       "post": {
         "tags": ["Wi-Fi"],
-        "summary": "Rotate fallback AP WPA2 passphrase",
-        "description": "Updates the WPA2-Personal passphrase for the locked fallback AP (motor-setup, 8..63 printable ASCII chars) and returns the Wi-Fi QR string for writing down or printing an enclosure label.",
+        "summary": "Rotate fallback AP WPA2 passphrase (admin only)",
+        "description": "Updates the WPA2-Personal passphrase for the locked fallback AP (motor-setup, 8..63 printable ASCII chars) and returns the Wi-Fi QR string for writing down or printing an enclosure label. Requires the admin role; a non-admin caller receives 403.",
         "requestBody": {
           "required": true,
           "content": {
@@ -261,8 +261,8 @@ pub const OPENAPI_JSON: &str = r##"{
     "/update": {
       "post": {
         "tags": ["Firmware & System"],
-        "summary": "Upload raw firmware.bin for A/B OTA",
-        "description": "Streams raw ESP32 app image into the inactive OTA slot and reboots with automatic rollback protection.",
+        "summary": "Upload raw firmware.bin for A/B OTA (admin only)",
+        "description": "Streams raw ESP32 app image into the inactive OTA slot and reboots with automatic rollback protection. Requires the admin role; a non-admin caller receives 403.",
         "requestBody": {
           "required": true,
           "content": {
@@ -282,15 +282,123 @@ pub const OPENAPI_JSON: &str = r##"{
     "/api/reboot": {
       "post": {
         "tags": ["Firmware & System"],
-        "summary": "Safe stop and reboot",
-        "responses": { "200": { "description": "Reboot scheduled" } }
+        "summary": "Safe stop and reboot (admin only)",
+        "description": "Requires the admin role; a non-admin caller receives 403.",
+        "responses": { "200": { "description": "Reboot scheduled" }, "403": { "description": "Admin role required" } }
       }
     },
     "/api/factory-reset": {
       "post": {
         "tags": ["Firmware & System"],
-        "summary": "Erase NVS settings and reboot into locked motor-setup WPA2 AP",
-        "responses": { "200": { "description": "Factory reset scheduled" } }
+        "summary": "Erase NVS settings and reboot into locked motor-setup WPA2 AP (admin only)",
+        "description": "Requires the admin role; a non-admin caller receives 403.",
+        "responses": { "200": { "description": "Factory reset scheduled" }, "403": { "description": "Admin role required" } }
+      }
+    },
+    "/api/users": {
+      "post": {
+        "tags": ["Users"],
+        "summary": "Add a user account (admin only)",
+        "description": "Adds a user account. Device is limited to 10 accounts total; usernames are unique, at most 32 characters ([A-Za-z0-9_.-]), passwords at most 128 characters. Requires the admin role; a non-admin caller receives 403.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "username": { "type": "string", "maxLength": 32 },
+                  "password": { "type": "string", "maxLength": 128 },
+                  "role": { "type": "string", "enum": ["admin", "user"] }
+                },
+                "required": ["username", "password", "role"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "User added; CommandAcknowledgement shape" },
+          "400": { "description": "Validation failed (limit, duplicate, length, or charset)" },
+          "403": { "description": "Admin role required" }
+        }
+      }
+    },
+    "/api/users/delete": {
+      "post": {
+        "tags": ["Users"],
+        "summary": "Delete a user account (admin only)",
+        "description": "Deletes the named user account. An admin cannot delete their own account, and the last remaining admin account cannot be deleted. Requires the admin role.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "username": { "type": "string", "maxLength": 32 }
+                },
+                "required": ["username"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "User deleted" },
+          "400": { "description": "Unknown user, self-delete, or last-admin protection" },
+          "403": { "description": "Admin role required" }
+        }
+      }
+    },
+    "/api/users/reset": {
+      "post": {
+        "tags": ["Users"],
+        "summary": "Reset a user's password (admin only)",
+        "description": "Sets a new password for the named user without knowing the old one. Resets of an admin password clear the default-credential warning. Requires the admin role.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "username": { "type": "string", "maxLength": 32 },
+                  "password": { "type": "string", "maxLength": 128 }
+                },
+                "required": ["username", "password"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Password reset" },
+          "400": { "description": "Unknown user or password validation failed" },
+          "403": { "description": "Admin role required" }
+        }
+      }
+    },
+    "/api/password": {
+      "post": {
+        "tags": ["Users"],
+        "summary": "Change own password (any role)",
+        "description": "Sets a new password for the authenticated caller; identity comes from the Basic credentials, not a form field. Available to admin and user roles. An admin password change clears the default-credential warning.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "new_password": { "type": "string", "maxLength": 128 }
+                },
+                "required": ["new_password"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Password changed" },
+          "400": { "description": "Password validation failed" }
+        }
       }
     }
   }
