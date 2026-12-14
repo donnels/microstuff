@@ -1,0 +1,65 @@
+[[ver-psc-05]]
+= 05 — Optional MQTT, Encrypted MQTTS (TLS) & Brownout Resilience
+ifndef::bookflag[]
+:toc: right
+:sectnums:
+:sectnumlevels: 4
+:toclevels: 4
+endif::bookflag[]
+
+*TOGAF Domain:* Application & Integration Architecture — asynchronous `esp-mqtt` messaging, TLS verification, and broker fault tolerance.
+Verifies standalone MQTT-disabled mode, NVS config reload, late broker bring-up, command/state pub-sub, broker brownout recovery, and encrypted MQTTS (`8883`) with custom CA PEM.
+
+== VER-MQTT-01: Standalone Operation With MQTT Disabled [PASS]
+
+* *Architecture:* Optional MQTT gate (`mqtt.rs`, `main.rs`).
+* *REQ / ADR:* `REQ-STAND-02`, `ADR-0030`.
+* *Dependencies:* Live STA board (`mqtt_en` unchecked), no broker running.
+* *Expected:* Board reports `"mqtt":"disabled"` on `/health` and serves Web UI and REST API cleanly with zero reconnect noise.
+* *Actual:* Passed live (2026-12-13): `/health` = `{"ok":true,"mqtt":"disabled",...}`.
+* *Verdict:* `PASS`
+
+== VER-MQTT-02: MQTT Settings Save & Clean Reboot Reload [PASS]
+
+* *Architecture:* `POST /api/settings` diff check, NVS write, and scheduled reboot (`web.rs`, `config.rs`).
+* *REQ / ADR:* `REQ-OPS-01`, `REQ-FUNC-05`, `ADR-0030`.
+* *Dependencies:* Live STA board (`admin:start`), `curl`.
+* *Expected:* Saving changed MQTT fields persists to NVS, returns HTML with 6 s redirect to `/settings`, and reboots cleanly to apply new broker settings.
+* *Actual:* Passed live (2026-12-13): verified on plaintext, TLS, and disable transitions.
+* *Verdict:* `PASS`
+
+== VER-MQTT-03: Plaintext MQTT (`:1883`) With Broker Started After Config [PASS]
+
+* *Architecture:* Async `EspMqttClient` reconnect loop & `sync_if_reconnected()` (`mqtt.rs`).
+* *REQ / ADR:* `REQ-STAND-02`, `REQ-FUNC-05`, `REQ-FUNC-06`, `ADR-0030`.
+* *Dependencies:* Live board pointed at `10.251.2.151:1883` before broker starts; throwaway `eclipse-mosquitto:2` container.
+* *Expected:* Board boots cleanly with `"mqtt":"offline"`. After Mosquitto starts, board connects automatically, subscribes `<prefix>/command`, and publishes retained `availability = online` and `state = IDLE`.
+* *Actual:* Passed live (2026-12-13): booted `"mqtt":"offline"`, connected in 4 s after container start, published retained `online` and `IDLE`.
+* *Verdict:* `PASS`
+
+== VER-MQTT-04: Plaintext MQTT Command Execution & State Telemetry [PASS]
+
+* *Architecture:* MQTT command dispatch (`mqtt.rs` → `cmd_tx` → `MotionController`) & retained state publish.
+* *REQ / ADR:* `REQ-FUNC-01`, `REQ-FUNC-06`, `REQ-SAFE-08`, `ADR-0030`, `ADR-0040`.
+* *Dependencies:* Connected throwaway Mosquitto `:1883`, `mosquitto_pub`, `mosquitto_sub`, `/api/status`.
+* *Expected:* Publishing `jog_up`, `up`, `stop` drives `SETTLING` → `MOVING_UP` → `JOG_DONE`/`STOP` → `IDLE` on `<prefix>/state` and `<prefix>/status`; `/api/status` matches.
+* *Actual:* Passed live (2026-12-13): all state/status transitions observed on broker; `/api/status` reported `last_event: "STOP"`.
+* *Verdict:* `PASS`
+
+== VER-MQTT-05: Plaintext MQTT Brownout & Zero-Reboot Auto-Recovery [PASS]
+
+* *Architecture:* `keep_alive = 15 s`, `reconnect = 5 s`, and reconnect re-sync (`mqtt.rs`).
+* *REQ / ADR:* `REQ-REL-01`, `REQ-FUNC-06`, `ADR-0030`.
+* *Dependencies:* Connected Mosquitto `:1883`; `podman rm -f` broker, then start fresh broker container.
+* *Expected:* Killing broker flips `/health` to `"mqtt":"offline"` while HTTP stays responsive. Starting a fresh broker reconnects with zero ESP32 reboot, re-publishes `online` + `IDLE`, and executes `jog_down`.
+* *Actual:* Passed live (2026-12-13): offline detected in 1 s (`uptime_s: 20`); recovered in 7 s (`uptime_s: 28`, 0 reboot); `jog_down` executed cleanly.
+* *Verdict:* `PASS`
+
+== VER-MQTT-06: Encrypted MQTTS (`:8883` + Custom CA PEM) & TLS Brownout [PASS]
+
+* *Architecture:* `esp-mqtt` TLS (`mqtts://`), custom X.509 CA PEM from NVS, `CONFIG_ESP_TLS_INSECURE=n`.
+* *REQ / ADR:* `REQ-SEC-03`, `REQ-FUNC-05`, `REQ-REL-01`, `ADR-0050`.
+* *Dependencies:* Throwaway CA + server cert (`SAN=IP:10.251.2.151, DNS:localhost`), throwaway TLS Mosquitto `:8883`.
+* *Expected:* Board validates custom CA PEM, connects `"mqtt":"connected (TLS)"` after late broker start, executes encrypted `jog_up`/`down`/`stop`, detects TLS kill, and recovers TLS with zero reboot.
+* *Actual:* Passed live (2026-12-13): connected TLS in 6 s; brownout offline in 1 s; recovered TLS in 6 s (0 reboot); encrypted `jog_up`/`down`/`stop` verified.
+* *Verdict:* `PASS`

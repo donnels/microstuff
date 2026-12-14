@@ -1,0 +1,208 @@
+[[sec-psc-root]]
+= Projector Screen Controller (`ESP32_Relay_AC_X2` / Rust)
+ifndef::bookflag[]
+:toc: right
+:sectnums:
+:sectnumlevels: 4
+:toclevels: 4
+ifndef::imagesdir[:imagesdir: images]
+endif::bookflag[]
+
+Rust (`esp-idf-svc`) controller for a 3 m motorized projector screen driven by a 220VAC 60KTYZ 15 RPM motor with mechanical top and bottom limit switches and physical 220VAC manual bypass toggles.
+Built for the `ESP32_Relay_AC_X2` (`303E32AC210`, ESP32-WROOM-32E) carrier board.
+Matches the enclosure model in sibling `openscad-examples/openscad/house-projector-control/`.
+
+[CAUTION]
+====
+*LETHAL VOLTAGE — NOT DIY ADVICE — QUALIFIED ELECTRICIAN REQUIRED*
+
+* *220/230VAC mains electricity kills and starts fires.* A single wiring mistake, loose strand, or exposed terminal can cause fatal electric shock, severe burns, or property fire. Never touch or probe live mains circuits. Any mains-voltage electrical work must be performed and inspected by a qualified, licensed electrician (_Elektrofachkraft_ under DIN VDE 0100 / NAV § 13 in Germany or equivalent local law).
+* *Personal record only — not advice or instructions.* This repository (including all schematics, diagrams, parts notes, firmware, and text) describes *only* what the author built and documented for personal research and a single private household experiment. It is *not* advice, a recommendation, a tutorial, or an instruction for anyone else to build, wire, modify, install, or energize mains hardware. Do not attempt to reproduce this yourself.
+* *No warranty or liability.* All material is provided strictly *"AS IS"* without warranty of any kind—express or implied—including safety, accuracy, fitness for a particular purpose, or compliance with any electrical or product standard (VDE, CE, LVD, UL, etc.). To the fullest extent permitted by applicable law, the author is not liable for any death, personal injury, fire, equipment damage, or other loss arising from reading, using, misusing, or reproducing any part of this material. Nothing here excludes liability or statutory rights that cannot lawfully be excluded under applicable law.
+====
+
+== Quick 3-Year Comeback Runbook
+
+[source,bash]
+----
+cd projector-screen-controller
+./scripts/test.sh                                      # 1. Host unit tests (screen-core, <2 s)
+./scripts/build.sh                                     # 2. Pinned idf-rust container build (--locked)
+./scripts/package-release.sh                           # 3. Versioned release tarball + manifest.json
+./scripts/flash-ota.sh <device-ip> admin <password>    # 4a. A/B Web OTA (auto-rolls back on crash)
+./scripts/flash-serial.sh sean@10.251.2.119 /dev/ttyUSB0  # 4b. First serial flash @ 0x0 (mains OFF!)
+----
+
+== Documentation Map
+
+* <<sec-psc-requirements,TOGAF-Style Requirements Specification>> (`REQ-BIZ-*`, `REQ-STAND-*`, `REQ-LTS-*`, `REQ-OTA-*`, `REQ-TEST-*`, `REQ-REL-*`, `REQ-SAFE-*`, `REQ-HW-*`, `REQ-FUNC-*`, `REQ-SEC-*`, WAF & PACE)
+* <<sec-psc-contracts,Operating Contracts and Dependency-Ordered Delivery Plan>> (command priority, health vs readiness, API compatibility, backup/restore, accepted household risks)
+* <<sec-psc-adrs,Architecture Decision Records (`ADR-0010`–`ADR-0050`)>>
+* <<sec-psc-verification,TOGAF Verification Matrix (`VER-CORE-*`, `VER-STAND-*`, `VER-WIFI-*`, `VER-OTA-*`, `VER-MQTT-*`, `VER-HW-*`)>>
+
+== Hardware and Wiring
+
+* *Board:* `ESP32_Relay_AC_X2` (`303E32AC210`, ESP32-WROOM-32E, 4 MB flash, `CONFIG_SPIRAM=n`).
+* *Motor:* 60KTYZ 220VAC 15 RPM with built-in adjustable top/bottom lead-screw limit microswitches.
+* *Manual bypass:* Two 220VAC 3-position toggle switches: maintained `SW1` (`Auto/OFF/Man`) and momentary spring-return `SW2` (`(UP)-OFF-(DN)`). Works even if the ESP32 is unpowered.
+* *Mains feed:* 2-wire 220VAC Schuko (`L`/`N`, fused upstream before the plug, no PE conductor; 3-wire 60KTYZ `UP`/`DN`/`N`). Four 3-port **WAGO 221-413** lever-nut splicing connectors (`W1` `L`, `W2` `N`, `W3` `UP`, `W4` `DN`) keep strictly 1 wire per PCB screw terminal (ferrules on stranded leads).
+* *Series hardware interlock:* Relay 1 (`GPIO 16`) switches mains Power to Relay 2 (`GPIO 17`) `COM`; Relay 2 selects Direction (`NC` = Up, `NO` = Down). Both motor windings can never energize at once. If 220V Up/Down wires are reversed, toggle `invert_direction` in Web Settings instead of rewiring mains.
+
+[[psc-gpio-pinout]]
+[%header,cols="2,1,3"]
+|===
+| Function | ESP32 GPIO | Notes
+| Relay 1 (Power ON/OFF) | `GPIO 16` | Active HIGH; LOW at boot. Feeds Relay 2 `COM`.
+| Relay 2 (Direction NC/NO) | `GPIO 17` | Active HIGH; LOW at boot. Software `invert_direction` swaps polarity.
+| External WS2812 LED | `GPIO 18` | 5 V supply; hardware RMT driver; updates only on state change.
+| Optional OLED SDA / SCL | `GPIO 21` / `GPIO 22` | SSD1306 128x64 I2C `0x3C`, 3.3 V. Auto-detected at boot; safe when absent.
+| Onboard Status LED | `GPIO 23` | Active HIGH; mirrors motion and AP/STA status.
+| Onboard Button (`IO0`) | `GPIO 0` | Active LOW. Tap = immediate STOP. Hold 5 s = clear Wi-Fi and enter standalone AP. Hold on `RST` = serial flash mode.
+| Onboard Reset (`RST`) | `EN` | Active LOW hardware reset button (used with `IO0` for serial download mode).
+| Bench FTDI UART | `3V3`, `TX0`, `RX0`, `GND` | 4-wire 3.3 V logic for initial flashing and `115200 8N1` CLI (no `IO0` wire). Disconnect 220VAC first!
+|===
+
+=== Electrical Installation & Connectors (Author's Build Record)
+
+WARNING: This section records only the components and wiring craft used in the author's build. It is *not* DIY installation advice. Mains 220/230VAC work requires a qualified electrician (_Elektrofachkraft_).
+
+* *Splicing connectors — 4× WAGO 221-413 (`W1` Live, `W2` Neutral, `W3` Motor UP, `W4` Motor DOWN):*
+** Exact type: *WAGO Series 221-413* transparent 3-port lever connectors (*Verbindungsklemme 3-fach mit orangen Hebeln*, `0.14–4 mm²`, 450 V, 32 A; stocked in German DIY stores such as toom Baumarkt in 5/10-piece packs, WAGO 221 assortment boxes, or 50-packs e.g. toom Art.-Nr. `9070107`).
+** *Do NOT substitute push-in WAGO 2273 (`Steckklemme` without levers):* Series 2273 accepts solid (`starr`) installation wire only and does not safely clamp flexible/stranded (`feindrähtig`) Schuko, motor, or switch leads. Lever-actuated `221-413` clamps solid, stranded, and fine-stranded conductors safely and allows visual insertion inspection.
+* *Ferrules (`Aderendhülsen`) vs bare copper:*
+** *PCB screw terminals (`AC L`, `AC N`, `K1 COM/NO`, `K2 COM/NC/NO`):* Crimp insulated ferrules (*Aderendhülsen*, e.g. `0.75 mm²` white or `1.5 mm²` black/red matching the wire gauge) onto every stranded conductor end; place strictly *one* conductor per screw terminal.
+** *Inside WAGO 221-413 lever clamps:* Do *not* crimp ferrules onto wires entering a WAGO 221-413. Strip `11 mm` of bare flexible copper and clamp directly in the WAGO lever per WAGO specifications.
+** *Manual bypass toggles (`SW1`, `SW2`):* Terminate according to switch lug type (ferruled screw lugs, fully insulated 6.3 mm `Flachsteckhülsen`, or soldered joints sleeved in dual-wall heat-shrink).
+* *Mechanical & isolation rules:* Provide cable strain relief on both the incoming Schuko cord and outgoing motor cable, verify cold continuity (`VER-HW-01`) with mains unplugged before first energization, close the enclosure completely before connecting upstream-fused mains, and *never* attach the 4-wire 3.3 V FTDI UART header while 220VAC is connected.
+
+=== Electrical Circuit Schematics (Schemdraw + KiCad)
+
+* *220VAC Power, Series Relay Interlock, Manual Bypass & Motor* (source: `projector-screen-controller/images/circuit-220v-motor.py`):
+
+image::circuit-220v-motor.png[220VAC motor and series relay schematic]
+
+* *Low-Voltage `ESP32_Relay_AC_X2` Pinout & Peripherals* (source: `projector-screen-controller/images/circuit-esp32-pinout.py`):
+
+image::circuit-esp32-pinout.png[ESP32_Relay_AC_X2 low-voltage schematic]
+
+* *Editable KiCad Project:* `projector-screen-controller/hardware/kicad/projector-screen-controller.kicad_pro` (exported via `kicad-cli` to `projector-screen-controller/images/projector-screen-controller.svg` and `projector-screen-controller/hardware/kicad/projector-screen-controller.pdf`):
+
+image::projector-screen-controller.svg[KiCad electrical schematic]
+
+== Runtime, Standalone Modes, and A/B OTA Rollback
+
+* *Works standalone with or without Wi-Fi, MQTT, or OLED:*
+** *No Wi-Fi (Fail-Closed WPA2 AP):* Boots locked WPA2-Personal captive AP `motor-setup` (`http://192.168.4.1/`) with full `UP`/`DOWN`/`STOP`/`JOG` control and settings indefinitely. Never fails open; passphrase is stored in NVS (rotatable via `/settings` or `UART0` CLI) and written down or printed on a side-of-box label/QR (for example, using a small thermal label printer such as a Niimbot).
+** *No MQTT:* MQTT is disabled by default and never required.
+** *No OLED:* I2C `0x3C` is probed once at boot; absent displays are skipped silently.
+* *Deterministic non-blocking state machine (`crates/screen-core`):* Relays default `LOW` on boot. Power (`GPIO 16`) drops `LOW` for `100 ms` before Direction (`GPIO 17`) changes. Mid-motion reversal enforces a `1000 ms` dead-time guard. Direction is latched while Power is HIGH.
+* *GPIO faults:* A failed relay write latches motion inhibition until reboot. Firmware retries Power OFF, never advances failed-write shadows, and exposes the fault through `/health`, `/api/status`, the control page, UART rejection and MQTT status. GPIO success is not contact feedback; physical safety still depends on the hardware.
+* *Command and OTA evidence:* HTTP motion responses acknowledge enqueue with `ok`, `accepted`, canonical `command` and existing status fields. `flash-ota.sh` requires the other slot, a confirmed boot, and the uploaded image's ELF SHA-256 identity; a healthy old slot is not success.
+* *Wi-Fi recovery & mDNS:* On LAN STA, a non-blocking 2 s link monitor keeps `wifi` status and LEDs truthful and triggers asynchronous reconnect every 10 s if the AP drops. A zero-dependency RFC 6762 mDNS responder advertises `http://projector-screen.local/` (`_http._tcp.local`).
+* *MQTT reconnect resilience:* On every initial connect and every broker or Wi-Fi reconnect (`keep_alive = 15 s`, `reconnect = 5 s`), the firmware re-subscribes `<prefix>/command`, re-publishes retained `<prefix>/availability = online`, and republishes the true live retained `<prefix>/state`. Changing MQTT settings in `/settings` saves to NVS and reboots cleanly to apply.
+* *A/B OTA with automatic bootloader rollback:* `partitions.csv` allocates two 1.92 MB OTA slots (`ota_0`, `ota_1`) with `CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y`. A new image uploaded to `POST /update` boots in `PENDING_VERIFY` and calls `mark_running_slot_valid()` only after Wi-Fi/AP and the HTTP server start cleanly. Any panic or hang before that triggers automatic rollback to the last working slot.
+* *State honesty:* Mechanical limit switches and manual bypass toggles are unobserved; the controller reports commanded states (`IDLE`, `MOVING_UP`, `MOVING_DOWN`, `SETTLING`).
+
+image::state.png[State machine]
+
+image::runtime.png[Runtime architecture]
+
+image::activity.png[Command and timer activity]
+
+== HTTP API, Offline Swagger, and Serial CLI
+
+* *Interactive Swagger / OpenAPI 3.0.3 (Zero-CDN):* `GET /docs`, `GET /swagger`, and `GET /openapi.json` (constant-time Basic Auth on LAN STA; accessible once associated to the WPA2-locked fallback AP). Also reachable at `http://projector-screen.local/` via mDNS.
+* *Health Check (Unauthenticated):* `GET /health` returns read-only JSON (`ok`, `state`, `hostname`, `ota_slot`, `uptime_s`, `ap_mode`, `wifi`, `mqtt`, `oled`).
+* *Direct Motion Commands (Authenticated):* `POST /api/up`, `POST /api/down`, `POST /api/stop`, `POST /api/jog/up`, `POST /api/jog/down`, and `POST /api/command`.
+* *Safe Hardware Self-Tests (Authenticated):* `GET /api/test` and `POST /api/test/<led|neopixel|oled|relay_dir|all>` (also on `/settings`). Relay 1 (Power) stays strictly `LOW` during all self-tests; `relay_dir` returns `409 Conflict` if the motor is moving.
+* *Wi-Fi List, Live Scan & Locked AP Passphrase:* Automatically scans nearby 2.4 GHz networks before entering the locked `motor-setup` WPA2 AP (AP+STA `Mixed` mode). `GET /api/wifi/list` reads the cached list immediately (`GET /api/wifi/scan` kept as v1.0 alias); `POST /api/wifi/scan` runs a live RF scan and updates the cache. Rotate the fallback AP WPA2 passphrase via `POST /api/ap-auth` (returns the Wi-Fi QR payload for labeling).
+* *Authenticated OTA Upload:* `POST /update` streams raw `firmware.bin` into the inactive A/B slot and reboots with automatic bootloader rollback protection.
+* *UART0 Serial CLI (`115200 8N1`):* `help`, `status`, `up`, `down`, `stop`, `jog_up`, `jog_down`, `wifi <ssid> [pass]`, `wifi scan`, `wifi clear`, `ap-pass <8..63-char-pass>`, `timing <up> <dn> <jog>`, `invert <on|off>`, `test <led|neopixel|oled|relay_dir|all>`, `reboot`, `factory-reset`.
+
+== Optional MQTT and MQTTS API
+
+Configured in `/settings` (enable checkbox, TLS checkbox, broker host, port `1883` or `8883`, username, password, topic prefix, optional custom CA PEM certificate).
+
+[%header,cols="2,1,3"]
+|===
+| Topic | Retained | Payload
+| `<prefix>/command` | No | `up`, `down`, `stop`, `jog_up`, `jog_down` (aliases: `forward`/`fwd`, `reverse`/`rev`, `off`)
+| `<prefix>/state` | Yes | `IDLE`, `MOVING_UP`, `MOVING_DOWN`, `SETTLING`
+| `<prefix>/status` | No | `UP`, `DOWN`, `JOG_UP`, `JOG_DOWN`, `STOP`, `TIMEOUT_UP`, `TIMEOUT_DOWN`, `JOG_DONE`, `REVERSING_GUARD`
+| `<prefix>/availability` | Yes (LWT) | `online` / `offline`
+|===
+
+== User Guide: WS2812 Status LED, Optional OLED, and Enclosure QR Tag
+
+=== WS2812 Light-Pipe LED Guide
+
+The external WS2812 RGB LED (`GPIO 18`, dimmed to 25% behind the enclosure light pipe) is the primary glanceable status indicator.
+When no WS2812 is wired, the onboard PCB LED (`GPIO 23`) mirrors every state.
+
+[%header,cols="1,2,2,2"]
+|===
+| WS2812 Color | Onboard LED (`GPIO 23`) | Meaning | Operator Action
+| *Green* (solid) | Solid On | Idle and connected to household Wi-Fi (`LAN OK`). | Ready for home automation or `http://projector-screen.local/`.
+| *Blue* (solid) | Blink (200 ms) | Screen moving *UP* (or `JOG UP`). | Wait for auto-stop or tap `STOP` / `IO0`.
+| *Yellow* (solid) | Blink (200 ms) | Screen moving *DOWN* (or `JOG DOWN`). | Wait for auto-stop or tap `STOP` / `IO0`.
+| *Cyan* (solid) | Fast blink (120 ms) | Relay safety pause (`SETTLING_DIR`, `STOPPING`, or `1 s` reversal guard). | Normal break-before-make delay; wait ~0.1–1.1 s.
+| *Orange* (solid) | Pulse (1.5 s on / 0.5 s off) | Locked standalone fallback AP (`motor-setup`, WPA2) active (booting or LAN Wi-Fi unreachable). | Enter the passphrase or scan the Wi-Fi QR label on the side of the box to join `motor-setup` and open `http://192.168.4.1/`.
+| *Red* (solid) | Fast blink (250 ms) | LAN Wi-Fi link dropped; non-blocking auto-reconnect retrying every 10 s. | Wait for router recovery, use `SW1`/`SW2` manual bypass, or hold `IO0` 5 s to enter locked `motor-setup` AP.
+| *Off* | Off | Controller unpowered (mains unplugged or household breaker tripped). | Check wall power; projector has no mains either.
+| *R → G → B → W cycle* | Rapid blink (100 ms) | Hardware self-test active (`POST /api/test/neopixel` or `/api/test/all`, 4 s). | Diagnostic only; Relay 1 Power stays strictly `OFF`.
+|===
+
+=== Optional OLED Display Guide (`GPIO 21` / `GPIO 22`, I2C `0x3C`)
+
+The 128×64 SSD1306 OLED is *optional*.
+Firmware probes I2C `0x3C` once at boot; if no display is fitted, the controller runs identically in headless mode (`"oled": false`).
+When fitted, the OLED adds detail beyond the WS2812 color:
+
+* *Top bar:* `Screen` plus right-aligned network badge: `LAN OK`, `AP WPA2`, or `NO WIFI`.
+* *Line 1:* `IP: <lan-ip>` on LAN, `AP: motor-setup (QR)` in locked AP mode, or `Wi-Fi reconnecting..` while retrying.
+* *Line 2:* `MQTT: Disabled | OK | TLS OK | Offline` on LAN, or `http://192.168.4.1` in AP mode.
+* *Line 3:* `Last: <event>` (most recent motion/system event such as `BOOT`, `UP`, `STOP`, `TIMEOUT_UP`, `REVERSING_GUARD`).
+* *Bottom large line:* Live state and countdown: `IDLE`, `UP 12s`, `DOWN 8s`, `GUARD 1s`, or `SETTLING`.
+
+=== Enclosure Side Label (Locked Fallback AP Credentials & QR)
+
+To avoid ever failing open to passers-by while keeping Contingency (C) recovery effortless for the household, set a human-typeable semi-random WPA2 passphrase at provisioning time (`POST /api/ap-auth` on `/settings` or `ap-pass <pass>` over `UART0`), then write it down or print a small adhesive label (for example, a QR tag printed with a Niimbot) for the side of the enclosure:
+
+* *Wi-Fi QR payload:* `WIFI:T:WPA;S:motor-setup;P:<ap-passphrase>;;`
+* *Human-readable text lines:*
+** `Fallback Wi-Fi (Orange LED): motor-setup (WPA2)`
+** `Web UI: http://192.168.4.1`
+** `Manual Bypass: SW1 = Man, hold SW2 = UP/DN`
+* Holding `IO0` for 5 s clears LAN Wi-Fi and enters the locked AP *without* erasing the custom WPA2 AP passphrase, so the enclosure label stays valid. Only `factory-reset` resets `ap_pass` back to factory default.
+
+== Dry-Run Bench Verification (No Mains)
+
+WARNING: Disconnect 220VAC mains completely before connecting the 4-wire 3.3 V FTDI UART header (`3.3V`, `RXD`, `TXD`, `GND` — no `IO0` wire needed).
+
+. Flash via `./scripts/flash-serial.sh sean@10.251.2.119 /dev/ttyUSB0` (hold onboard `IO0` button, tap onboard `RST`, release `IO0`).
+. Disconnect all FTDI wires before applying 220VAC (or use an isolated ≥ 1 A 5 V bench supply if testing Wi-Fi on the bench; USB-UART 3.3 V / 5 V adapters can brown out during first-boot Wi-Fi RF full calibration). Confirm both relays stay silent (`LOW`), onboard LED pulses (1.5 s on / 0.5 s off), and `motor-setup` AP comes up with nearby Wi-Fi networks pre-scanned.
+. Join locked WPA2 AP `motor-setup` (factory default passphrase `motor-setup`, or your rotated passphrase / side-of-box QR label), open `http://192.168.4.1/`, and test `UP`, `DOWN`, `STOP`, `JOG UP`, `JOG DOWN` directly in standalone AP mode (no LAN Wi-Fi required).
+. Set temporary `up_max_s = 5`, `down_max_s = 5`, `jog_ms = 500`; toggle *Invert Direction* in `/settings` and verify Relay 2 polarity swaps cleanly.
+. Tap physical `IO0` button mid-motion and confirm immediate STOP.
+. Optionally configure LAN Wi-Fi, change Web UI password, configure MQTT/MQTTS (with CA PEM if using TLS), and test an OTA update via `./scripts/flash-ota.sh <ip> admin <pass>`.
+. Measure real screen Up and Down travel times, add 2–3 s margin, and save `up_max_s` and `down_max_s`.
+
+== Safety and Legal Disclaimer
+
+[CAUTION]
+====
+Mains 220/230VAC kills and starts fires.
+This repository documents only what the author did; it does not advise, recommend, or instruct anyone else to build or wire mains hardware.
+Engage a qualified electrician (_Elektrofachkraft_) for any mains electrical work.
+Work strictly cold and unplugged, keep the enclosure closed before energizing upstream-fused mains, and never enable ESP32 PSRAM (`CONFIG_SPIRAM=n` — `GPIO 16` and `GPIO 17` drive the relays).
+Provided *"AS IS"* with no warranty and no liability to the fullest extent permitted by applicable law; nothing here excludes liability or statutory rights that cannot lawfully be excluded.
+====
+
+:bookflag:
+include::requirements.adoc[leveloffset=+1]
+
+include::contracts.adoc[leveloffset=+1]
+
+include::adr/README.adoc[leveloffset=+1]
+
+include::VERIFICATION/README.adoc[leveloffset=+1]

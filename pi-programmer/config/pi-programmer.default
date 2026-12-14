@@ -1,0 +1,18 @@
+# Configuration for pi-programmer-epd-status.service
+# Supported EPD_MODEL values:
+#   none (bare Pi; host health still refreshes)
+#   epd2in13 (V1), epd2in13_V2, epd2in13_V3, epd2in13_V4,
+#   epd2in13bc, epd2in13b_V3, epd2in13b_V4
+# deploy.sh passes --epd-model epd2in13_V2 by default; 'none' suits bare installs without a HAT.
+EPD_MODEL=none
+EPD_ROTATE=0
+# Default shutdown screen style: 'warning' (SYSTEM DOWN triangle) or 'airport' (barcode label).
+# Even when set to 'warning', checking "Airport-safe" in the portal UI overrides for that shutdown.
+EPD_SHUTDOWN_STYLE=warning
+EPD_ASSET_NAME="USB Data Logger"
+EPD_ASSET_TYPE="Type 5 v2"
+EPD_ASSET_SERIAL="192717"
+PROGRAMMER_SSH_USER=sean
+# SPARE_URL=http://172.17.0.1:8093/api/power
+# PROGRAMMER_TITLE=piz-programmer
+# PROGRAMMER_QR_URL=http://piz-programmer.local/

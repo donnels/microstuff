@@ -1,0 +1,15 @@
+# AI Agent Instructions for microstuff
+
+## Projects
+- `projector-screen-controller/` — Two-crate Rust (`crates/screen-core` pure `no_std` + `crates/screen-fw` on `esp-idf-svc` v5.3) projector screen controller for `ESP32_Relay_AC_X2` (`303E32AC210`, ESP32-WROOM-32E). Features series hardware relay interlock (`GPIO 16` Power, `GPIO 17` Direction + software `invert_direction`), A/B dual-slot OTA with automatic bootloader rollback, standalone captive AP (`motor-setup` in AP+STA Mixed mode with boot & live Wi-Fi scan), unauthenticated `GET /health`, HTTP Basic Auth on STA (`/`, `/settings`, `/docs`, `/swagger`, `/openapi.json`, `/api/*`, `/update`), safe hardware self-tests (`/api/test/*`), `UART0` serial CLI (`115200 8N1`), optional MQTT/MQTTS (TLS 8883 + custom CA PEM in NVS), RMT WS2812 (`GPIO 18`), onboard LED (`GPIO 23`), onboard buttons (`GPIO 0` `IO0` + `EN` `RST`), and optional auto-detected SSD1306 OLED (`GPIO 21`/`22`).
+- `pi-programmer/` — Bare 32-bit Raspberry Pi OS Lite (Trixie) Pi Zero W programmer platform (`piz-programmer`: `arduino-cli`, `avrdude`, containerized `esptool`/`avrdude` via `pi-flash`, canonical `home/services/spare` UPS daemon with mandatory `<30%` graceful shutdown + 60 s charging-trend check + `<=50%` warnings, UART `serial0`, Waveshare 2.13 V2 e-paper HAT with 2-min timer + `udev` hotplug + zero-race airport-safe Code-39 barcode shutdown label, and port 80 guide/status/shutdown portal container).
+
+## Key Rules
+- Keep all authored documentation in AsciiDoc (`.adoc`) only — never write Markdown docs or hand-edit files in `/docs/`. The `/docs/` directory is strictly generated output produced by `./scripts/DOCS_build.sh` for GitHub Pages (`main:/docs`). Use Extreme Hemingway style and standalone `.plantuml`, Schemdraw (`images/circuit-*.py`), and KiCad (`.kicad_sch`) diagrams rendered via `./scripts/DOCS_diagrams_generate.sh`.
+- Diagram visual signature: all `.plantuml` files MUST include `footer (C)2026 Sean Donnellan`, `skinparam BackgroundColor #fff/aaf`, and `skinparam Shadowing 1`; generated PNGs use a `#FFFFFF` (top-left) to `#AAAAFF` (bottom-right) diagonal gradient (or `#FFFFFF` for vector/CAD sheets).
+- ADRs use 4 digits in steps of 10 starting at `0010` (`adr-0010-...`).
+- Verification verdicts follow hypothesis testing: `PASS` (confirmed), `DEVIATION` (unexpected system result — never `FAIL`), `SKIPPED` (not yet run with explicit reason), and `FAILED` (test harness/tooling broke before evaluating the hypothesis).
+- Build `projector-screen-controller` via `./projector-screen-controller/scripts/test.sh` and `./projector-screen-controller/scripts/build.sh` (digest-pinned `espressif/idf-rust` container, `--locked`).
+- Never enable ESP32 PSRAM (`CONFIG_SPIRAM=n` in `sdkconfig.defaults`: `GPIO 16`/`17` drive the relays).
+- Never commit Wi-Fi, MQTT, Web UI passwords, or private keys.
+- Always disconnect 220VAC mains completely before attaching the 4-wire 3.3 V FTDI UART header (`3.3V`, `RXD`, `TXD`, `GND` — use onboard `IO0` + `RST` buttons for download mode).

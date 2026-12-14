@@ -1,0 +1,90 @@
+[[sec-pip-hardware]]
+= Pi Programmer Hardware
+ifndef::bookflag[]
+:toc: right
+:sectnums:
+:sectnumlevels: 4
+:toclevels: 4
+:imagesdir: images
+endif::bookflag[]
+
+== Scope
+
+This document covers the physical Raspberry Pi Zero W programmer box, its UPS HAT, its e-paper HAT, and its GPIO/bus allocation.
+The Pi is the only mandatory platform hardware. UPS and e-paper are optional; bare host health and operator shutdown remain useful without either.
+Software installation starts in <<sec-pip-setup,Pi Programmer Setup>>.
+
+== Identity
+
+[%header,cols="1,2"]
+|===
+| Item | Value
+| Board | Raspberry Pi Zero W Rev 1.1 (`armv6l`)
+| Host name | `piz-programmer` (`piz-programmer.local`; LAN IP observed: `10.251.2.119`)
+| OS target | Slim 32-bit Raspberry Pi OS Lite (Trixie, `armhf`)
+| RAM | 427 MiB usable (512 MiB package)
+| Storage | microSD (64 GB class observed, 58 GiB usable)
+|===
+
+== Installed parts
+
+[%header,cols="2,1,3,2"]
+|===
+| Part | Qty | Purpose | Interface / Address
+| Raspberry Pi Zero W Rev 1.1 | 1 | Programmer host, Wi-Fi, USB OTG host | `armv6l`, 40-pin header
+| UPS-Lite v1.2 (optional) | 0–1 | LiPo battery backup, fuel gauge, onboard USB-to-UART console bridge | I2C `0x36` (MAX17040), UART `GPIO 14/15` (`serial0`)
+| Waveshare 2.13 inch e-Paper HAT (optional) | 0–1 | Low-power host/UPS/serial status and QR display | SPI0 (`CE0`), `GPIO 17/18/24/25`
+| USB OTG micro-USB adapter | 1 | Connects target Arduino / ESP8266 / ESP32 | `/dev/ttyUSB0` or `/dev/ttyACM0`
+|===
+
+== Bus and GPIO allocation
+
+The UPS-Lite v1.2 and Waveshare 2.13 inch e-Paper HAT share the 40-pin header with zero pin conflicts.
+
+[%header,cols="1,1,2,2"]
+|===
+| Bus / Signal | BCM GPIO | Owner | Notes
+| I2C1 SDA / SCL | GPIO 2 / 3 | UPS-Lite v1.2 (MAX17040) | `/dev/i2c-1`, address `0x36`, read by SPARE
+| UART TXD / RXD | GPIO 14 / 15 | Serial console (`serial0` → `ttyS0`) | 115200 baud OOB login via UPS-Lite USB-UART
+| SPI0 MOSI / SCLK / CE0 | GPIO 10 / 11 / 8 | Waveshare 2.13 e-Paper | `/dev/spidev0.0`, 4 MHz
+| EPD RST | GPIO 17 | Waveshare 2.13 e-Paper | Hardware reset
+| EPD PWR | GPIO 18 | Waveshare 2.13 e-Paper | Power enable on newer HATs; benign on V1
+| EPD BUSY | GPIO 24 | Waveshare 2.13 e-Paper | Busy input (HIGH = busy on B/W; LOW = busy on 3-color B/C)
+| EPD DC | GPIO 25 | Waveshare 2.13 e-Paper | Data/command select
+| External power sense | GPIO 4 | UPS-Lite v1.2 *(unused by Waveshare; unconfigured in SPARE)* | Free on Waveshare 2.13 V2; SPARE defaults to `external_power.pin = -1` and uses its 60 s charging-trend tracker uniformly across UPS HATs
+|===
+
+== Identifying the Waveshare 2.13 e-Paper revision
+
+Waveshare shipped several incompatible controllers under the 2.13 inch e-Paper HAT name.
+Check the back of the PCB or flex cable sticker, then set `EPD_MODEL` in `/etc/default/pi-programmer`.
+
+[%header,cols="2,2,2,2"]
+|===
+| Revision | Driver (`EPD_MODEL`) | Resolution | Visual / PCB clue
+| 2.13 inch B/W V1 (older) | `epd2in13` | 250 × 122 | No "V2/V3/V4" sticker; older IL3895 controller
+| 2.13 inch B/W V2 | `epd2in13_V2` | 250 × 122 | White sticker `V2` on back (SSD1675; same as Cortex)
+| 2.13 inch B/W V3 | `epd2in13_V3` | 250 × 122 | Sticker `V3` on back (SSD1680)
+| 2.13 inch B/W V4 | `epd2in13_V4` | 250 × 122 | Sticker `V4` on back (SSD1680Z)
+| 2.13 inch B/C (3-color, older) | `epd2in13bc` | 212 × 104 | Red/black/white or yellow/black/white, no V3/V4 sticker
+| 2.13 inch B V3 / V4 (3-color) | `epd2in13b_V3` / `epd2in13b_V4` | 212 × 104 or 250 × 122 | Red/black/white with `V3` or `V4` sticker
+|===
+
+Test candidates directly on the Pi without editing config:
+
+[source,bash]
+----
+sudo /usr/local/sbin/pi-programmer-epd-status --model epd2in13 --force --verbose
+sudo /usr/local/sbin/pi-programmer-epd-status --model epd2in13_V2 --force --verbose
+sudo /usr/local/sbin/pi-programmer-epd-status --model epd2in13_V3 --force --verbose
+sudo /usr/local/sbin/pi-programmer-epd-status --model epd2in13bc --force --verbose
+----
+
+Once the panel refreshes sharply, persist the winning value as `EPD_MODEL=<driver>` in `/etc/default/pi-programmer` (and set `EPD_ROTATE=180` if mounted inverted).
+
+== Architecture constraint (`armv6l`)
+
+The Pi Zero W runs 32-bit `armv6l` with 427 MiB RAM.
+
+* AVR sketches compile and flash locally (`arduino-cli`, `arduino:avr`, `avrdude`).
+* ESP8266 and ESP32 prebuilt cross-compilers target ARMv7 or x86_64 and fail on `armv6l`. Compile ESP firmware on an x86_64 host, then copy the `.bin` and flash over Pi USB via `esptool`.

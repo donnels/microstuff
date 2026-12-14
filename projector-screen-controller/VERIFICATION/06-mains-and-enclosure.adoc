@@ -1,0 +1,47 @@
+[[ver-psc-06]]
+= 06 — 220VAC Interlock Harness, Motor Bench & Enclosure
+ifndef::bookflag[]
+:toc: right
+:sectnums:
+:sectnumlevels: 4
+:toclevels: 4
+endif::bookflag[]
+
+*TOGAF Domain:* Physical & Mechanical Architecture — 220VAC mains safety harness, 60KTYZ motor integration, enclosure mounting, and production hardening.
+Verifies cold interlock continuity, live motor operation, mechanical wall-mount enclosure print, and production credential rotation.
+
+== VER-HW-01: Cold 220VAC Interlock & Manual Bypass Continuity [SKIPPED]
+
+* *Architecture:* Physical mains interlock (`W1`–`W4` WAGO 221-413 splices, `SW1`, `SW2`, `K1`, `K2`) per `circuit-220v-motor.png` (upstream fused before Schuko plug).
+* *REQ / ADR:* `REQ-SAFE-01`, `REQ-STAND-04`, `ADR-0020`.
+* *Dependencies:* Mains unplugged (strictly cold); wired 2-wire Schuko harness; multimeter.
+* *Expected:* Continuity from `L` to `UP` and `DN` simultaneously is physically impossible across all combinations of `SW1` (`Auto/OFF/Man`), `SW2` (`(UP)-OFF-(DN)`), `K1`, and `K2`. `SW1=OFF` isolates both windings.
+* *Actual:* Skipped — physical 220VAC switches (`SW1`, `SW2`), WAGO 221-413 splices (`W1`–`W4`), and test motor harness not yet wired.
+* *Verdict:* `SKIPPED`
+
+== VER-HW-02: Live 60KTYZ Bench Motor Run & Direction Inversion [SKIPPED]
+
+* *Architecture:* Series relay output stage + 60KTYZ 220VAC motor + `invert_direction`.
+* *REQ / ADR:* `REQ-HW-02`, `REQ-SAFE-05`, `ADR-0020`, `ADR-0040`.
+* *Dependencies:* Passed `VER-HW-01`; enclosure closed on upstream-fused Schuko circuit; test 60KTYZ motor (end-stops already calibrated on screen).
+* *Expected:* Manual bypass (`SW1=Man`, `SW2`) drives both directions with ESP32 off. Auto mode drives Up/Down/Jog/Stop cleanly; `invert_direction` flips motor direction without rewiring mains.
+* *Actual:* Skipped — blocked on `VER-HW-01` harness assembly and cold continuity check.
+* *Verdict:* `SKIPPED`
+
+== VER-HW-03: Final Enclosure Keyhole Wall Mount [SKIPPED]
+
+* *Architecture:* Mechanical housing (`openscad-examples/openscad/house-projector-control/Control-Electronics.scad`).
+* *REQ / ADR:* `REQ-HW-01`, `ADR-0010`.
+* *Dependencies:* Updated OpenSCAD model (PCB already fit-tested); 3D print; pan/button-head wall screws.
+* *Expected:* Housing adds keyhole wall-mounting slots (for wall screws), maintains 220VAC clearances, fits `SW1`/`SW2` cutouts and WS2812 light pipe cleanly.
+* *Actual:* Skipped — PCB fit-tested, but keyhole wall-mounting slots not yet added to OpenSCAD model.
+* *Verdict:* `SKIPPED`
+
+== VER-HW-04: Production Credential Rotation, Enclosure QR Label & Broker Cutover [SKIPPED]
+
+* *Architecture:* Production Web UI Basic Auth, locked fallback AP WPA2 passphrase (`ap_pass`), side-of-box Wi-Fi QR label, and MQTTS broker configuration in NVS.
+* *REQ / ADR:* `REQ-SEC-01`, `REQ-SEC-02`, `REQ-SEC-04`, `ADR-0030`.
+* *Dependencies:* First production ceiling install; adhesive label / small label printer (e.g., Niimbot).
+* *Expected:* Rotate PoC `admin:start` Web password and factory `motor-setup` AP passphrase via `/settings` (confirm default warning banner clears), write down or print and affix the Wi-Fi QR label (`WIFI:T:WPA;S:motor-setup;P:<pass>;;`) to the enclosure side, and point MQTT/MQTTS at the production broker.
+* *Actual:* Skipped — intentionally retaining PoC defaults until first production run.
+* *Verdict:* `SKIPPED`

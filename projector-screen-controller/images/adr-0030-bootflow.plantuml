@@ -1,0 +1,28 @@
+@startuml
+title ADR-0030: Captive AP Bootstrap, Wi-Fi Scan, mDNS, and LAN STA Boot Flow
+footer (C)2026 Sean Donnellan
+skinparam BackgroundColor #fff/aaf
+skinparam Shadowing 1
+
+start
+:Force Relays LOW & LED HIGH;
+:Probe Optional OLED (0x3C) & Load NVS;
+if (Wi-Fi SSID set?) then (yes)
+  :Attempt STA connect;
+endif
+if (STA connected?) then (yes)
+  :Start HTTP UI, Swagger (/docs), API (Constant-Time Auth)\n+ Unauth GET /health + POST /update (A/B OTA);
+  :Start RFC 6762 mDNS (projector-screen.local);
+  if (MQTT enabled?) then (yes)
+    :Connect Async MQTT / MQTTS with LWT\n(Auto-resubscribe + online on every reconnect);
+  endif
+else (no)
+  :Scan nearby 2.4 GHz Wi-Fi networks;
+  :Start Locked WPA2 AP 'motor-setup' (192.168.4.1, AP+STA Mixed)\n(Key in NVS + enclosure side QR label);
+  :Start UDP Captive Portal DNS (:53);
+  :Serve Control, Wi-Fi Picker, Swagger & Settings (WPA2-gated);
+endif
+:Confirm A/B OTA Slot Valid (cancel rollback);
+:Start UART0 Serial CLI (115200 8N1) & 20 ms Loop\n(with 2 s STA link monitor + 10 s non-blocking reconnect);
+stop
+@enduml

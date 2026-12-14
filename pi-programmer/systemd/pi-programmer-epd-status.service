@@ -1,0 +1,11 @@
+[Unit]
+Description=Pi programmer e-paper status display
+After=network-online.target wainlux-spare.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=-/etc/default/pi-programmer
+ExecStart=/usr/local/sbin/pi-programmer-epd-status
+User=root
+NoNewPrivileges=true

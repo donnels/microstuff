@@ -1,0 +1,37 @@
+[[adr-psc-0040]]
+= ADR-0040: Timed Travel Caps, Jog Control, and State Honesty
+
+*Status:* Accepted
+
+*Date:* 2026-12-12
+
+== Context
+
+The 3 m projector screen has physical lead-screw limit switches that cut mains power at full-up and full-down travel.
+Those switches are internal to the motor housing and are not wired back to the ESP32.
+Manual bypass toggles can also move the screen without the ESP32's knowledge.
+
+The operator needs two motion modes:
+
+. *Full travel (`UP` / `DOWN`):* Energize the motor long enough to reach the physical limit switch, then automatically de-energize the relay shortly after (`up_max_s` and `down_max_s`, measured per direction and configured in the Web UI).
+. *Fine positioning (`JOG UP` / `JOG DOWN`):* Pulse the motor for a short configurable duration (`jog_ms`) to adjust screen drop height slightly without running to the end-stop.
+
+== Decision
+
+. *Separate directional caps:* Store `up_max_s` and `down_max_s` independently in NVS (valid range `5..120 s`, default `35 s`) because lifting a heavy screen against gravity can take longer than lowering it.
+. *Configurable jog pulse:* Store `jog_ms` in NVS (valid range `100..5000 ms`, default `750 ms`). `JOG UP` and `JOG DOWN` use the same series interlock and reversal guard as full travel, with `motionLimitMs = jog_ms`.
+. *Honest commanded states:* Report only observable controller states: `IDLE`, `SETTLING_DIR`, `MOVING_UP`, `MOVING_DOWN`, `REVERSING_WAIT`, `STOPPING` (simplified on MQTT `<prefix>/state` to `IDLE`, `MOVING_UP`, `MOVING_DOWN`, `SETTLING`). Never fabricate `OPEN`, `CLOSED`, or percentage position.
+. *Hard maximum continuous energized time:* Record `energized_since_ms` once when Relay 1 (`power`) transitions `false -> true`, and clear it only when `power` drops `false`. The hard continuous energized ceiling is `energized_since_ms + up_max_s * 1000` (Up) or `energized_since_ms + down_max_s * 1000` (Down), bounded by `TRAVEL_MAX_S = 120 s`. Repeated same-direction commands (`UP`, `JOG UP`, `DOWN`, `JOG DOWN`) update the active deadline only up to this ceiling and never reset `energized_since_ms`.
+. *Bounded timer validation:* Reject or clamp out-of-range timer inputs from the Web UI so a typo cannot disable the safety cutoff.
+
+== Consequences
+
+=== Positive
+
+* Relays always return to `LOW` once travel finishes, reducing coil heating and eliminating continuously live end-stop circuits.
+* Supports both full end-to-end travel and fine jogging with no extra sensors.
+* State reporting stays truthful even after manual toggle use.
+
+=== Negative
+
+* Exact physical position percentage is not available without adding current sensing or external reed/limit sensors in a future revision.

@@ -1,0 +1,29 @@
+[[sec-scripts]]
+= Repository Scripts
+ifndef::bookflag[]
+:toc: right
+:sectnums:
+:sectnumlevels: 4
+:toclevels: 4
+endif::bookflag[]
+
+Containerized documentation and diagram build scripts (modeled on `wainlux-pi/scripts/`).
+All scripts auto-detect Flatpak (`flatpak-spawn` / `host-spawn`) and Podman or Docker via `lib/container.sh`.
+
+[%header,cols="1,3"]
+|===
+| Script | Purpose
+| `DOCS_diagrams_generate.sh` | Discovers and renders every `*.plantuml` (`docker.io/plantuml/plantuml:1.2025.4`, `HOME=/tmp`), every Schemdraw `images/circuit-*.py` (`scripts/schemdraw/Dockerfile` + `#FFF→#AAF` diagonal PNG gradient via `apply_gradient_bg.py`), and every KiCad `*.kicad_sch` (`kicad-cli` → SVG + PDF).
+| `DOCS_build.sh` | Lints every `.adoc` source with `--failure-level=WARN`, publishes strictly automated GitHub Pages output into `docs/` (`index.html` with `-a data-uri`, `README.pdf`, and `.nojekyll`) using `docker.io/asciidoctor/docker-asciidoctor:1.89`, and runs `DOCS_html_check.py` against published `docs/index.html`.
+| `DOCS_html_check.py` | Verifies published `docs/index.html` has zero broken relative `href` links, zero dangling `#fragment` anchors, and 100% embedded `data:` URI images.
+| `schemdraw/` | Container definition (`Dockerfile`) and `#FFFFFF`→`#AAAAFF` PNG gradient compositor (`apply_gradient_bg.py`).
+| `lib/container.sh` | Shared Flatpak-aware `podman`/`docker` host wrapper.
+|===
+
+== Usage
+
+[source,bash]
+----
+./scripts/DOCS_diagrams_generate.sh
+./scripts/DOCS_build.sh
+----

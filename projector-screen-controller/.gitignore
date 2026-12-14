@@ -1,0 +1,11 @@
+# Rust / ESP-IDF build artifacts
+target/
+.embuild/
+build/
+sdkconfig
+sdkconfig.old
+*.bin
+*.elf
+*.hex
+__pycache__/
+*.pyc

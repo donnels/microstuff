@@ -1,0 +1,33 @@
+@startuml
+title ADR-0050: Rust Workspace, A/B OTA Rollback, and Pinned LTS Build
+footer (C)2026 Sean Donnellan
+skinparam BackgroundColor #fff/aaf
+skinparam Shadowing 1
+
+node "Workstation (Podman / Docker)" {
+  component "Pinned Container\nespressif/idf-rust:esp32_1.95.0.0\n(@sha256:1f90203f...)" as img
+  component "crates/screen-core\n(no_std pure Rust + cargo test)" as core
+  component "crates/screen-fw\n(esp-idf-svc + Cargo.lock)" as fw
+  artifact "firmware.bin\n(Web OTA)" as bin
+  artifact "firmware-merged.bin\n(0x0 Serial)" as merged
+}
+
+node "ESP32_Relay_AC_X2 (4 MB Flash)" {
+  component "ESP-IDF Bootloader\n(APP_ROLLBACK_ENABLE=y)" as boot
+  database "ota_0 (1.92 MB)" as ota0
+  database "ota_1 (1.92 MB)" as ota1
+  database "NVS (Wi-Fi / MQTT / CA / Timers)" as nvs
+}
+
+core --> fw : crate dep
+img --> core : ./scripts/test.sh
+img --> fw : ./scripts/build.sh --locked
+fw --> bin
+fw --> merged
+bin --> ota1 : POST /update (Web OTA)
+merged --> ota0 : pi-flash @ 0x0
+boot --> ota1 : boot PENDING_VERIFY
+ota1 --> boot : mark_running_slot_valid()\nafter Wi-Fi/AP + HTTP OK
+boot ..> ota0 : auto-rollback if crash/hang
+ota1 --> nvs
+@enduml

@@ -1,0 +1,82 @@
+= microstuff: Over-Engineered Household Hardware, Done Properly
+:toc: right
+:toclevels: 4
+:sectnums:
+:sectnumlevels: 4
+:bookflag:
+:imagesdir: projector-screen-controller/images
+
+[.lead]
+A 3 m motorized projector screen, a 220VAC synchronous motor, two physical toggle switches, an `ESP32_Relay_AC_X2` running Rust, and a battery-backed Raspberry Pi Zero W with an e-paper HAT to flash it—documented like a real system.
+
+.Bench hardware: 60KTYZ 220VAC motor (left), 3D-printed OpenSCAD housing with Auto/Man and Up/STOP/Down bypass toggles (center), and live ESP32_Relay_AC_X2 carrier board (right)
+image::bench-rig.jpg[Projector screen controller hardware: 60KTYZ motor, gold 3D-printed toggle enclosure, and live ESP32_Relay_AC_X2 board,align=center,width=640]
+
+== Why Not Just Buy a 20 EUR Relay Module?
+
+A Shelly 2PM Gen3 costs ~20–25 EUR, fits behind a wall switch, measures current, and already works without a cloud.
+A napkin sketch already solved the bare motor problem.
+
+We built this anyway for three deliberate reasons:
+
+. *Zero-electronics contingency (`0 s` RTO):* Flipping `SW1` to `Man` and holding `SW2` drives the 60KTYZ motor directly on 220VAC even if the ESP32 is unpowered, bricked, or removed. None of the off-the-shelf modules can move the screen through their wall-switch inputs when their internal PSU or MCU dies.
+. *Strictly cloudless with a contract we own:* Pure Rust (`esp-idf-svc`), hardware series-relay interlock (`K1` Power → `K2` Direction), fail-closed WPA2 fallback AP (`motor-setup`), optional TLS MQTTS with custom homelab CA, offline Swagger (`/docs`), and a bootloader-verified A/B OTA rollback gate.
+. *The path is part of the outcome:* Embedded Rust on Xtensa, KiCad and Schemdraw schematics, TOGAF requirements, ADRs, deterministic host-side safety tests, versioned release provenance, and a reusable Raspberry Pi Zero W programmer platform (`piz-programmer`).
+
+Final acceptance is still simple: *WAF*—watching a movie with family on a 3 m screen that goes up and down reliably.
+
+== PACE at a Glance
+
+[%header,cols="1,2,3"]
+|===
+| Tier | Path | What Keeps Working
+| *Primary (P)* | Home automation (`MQTT` / `MQTTS`) | Daily movie-night scenes over plaintext `:1883` or verified TLS `:8883`.
+| *Alternate (A)* | Authenticated LAN Web UI (`http://projector-screen.local/`) | Phone browser and REST API when no MQTT broker is configured or reachable.
+| *Contingency (C)* | Locked WPA2 AP (`motor-setup`) and physical `SW1`/`SW2` bypass | Screen works with zero LAN Wi-Fi (AP) and even with zero electronics (`SW1`/`SW2`).
+| *Emergency (E)* | Household mains power outage | The projector has no mains power either—look for torches, not films.
+|===
+
+== Verification Evidence
+
+* *`20/20` pure-Rust host safety tests:* Zero simultaneous Power/Direction flips, `>= 100 ms` power-off direction hold, `>= 1000 ms` reversal guard even across `STOP` + opposite command in the same tick, hard continuous energized time cap, WPA2 AP passphrase validation, and latched GPIO faults. Three native HTTP payload tests and ten mocked OTA scenarios pass. These are host tests, not physical commissioning.
+* *Live A/B OTA rollback verified (`VER-OTA-04`):* Deliberately uploaded a panicking `ota-rollback-fault-test` image into `ota_0`; the custom compiled bootloader at `0x1000` rejected the unconfirmed slot and rolled back automatically to `ota_1` in ~5 seconds.
+* *Live MQTT & encrypted MQTTS brownout recovery:* Plaintext `:1883` and TLS `:8883` (custom CA PEM, `CONFIG_ESP_TLS_INSECURE=n`) survived broker kills and recovered with zero ESP32 reboot.
+* *Pi Zero W programmer (`piz-programmer`):* Bare Pi host health, guide, flashing tools, and SSH shutdown need no HAT or UPS. Canonical SPARE adds authenticated portal shutdown without a UPS. Optional e-paper adds status/QR; an optional UPS adds battery policy. Six Python tests and three mocked deployment scenarios pass; incremental deployment has not been rerun on a physical Pi.
+
+[CAUTION]
+====
+*LETHAL VOLTAGE — PERSONAL ENGINEERING RECORD ONLY — NOT DIY ADVICE*
+
+Projects in this repository include 220/230VAC mains-voltage hardware.
+Mains electricity kills and starts fires.
+This repository documents *only* what the author built for personal research and a single private household experiment; it does *not* advise, instruct, or recommend that anyone else build, wire, modify, or energize mains hardware.
+Any mains electrical work requires a qualified, licensed electrician (_Elektrofachkraft_ under DIN VDE 0100 / NAV § 13 in Germany or equivalent local law).
+All material is provided *"AS IS"* without warranty or liability to the fullest extent permitted by applicable law; nothing here excludes liability or statutory rights that cannot lawfully be excluded.
+====
+
+== Repository Map
+
+[%header,cols="1,3"]
+|===
+| Section | Contents
+| <<sec-psc-root,`projector-screen-controller/`>> | Two-crate Rust (`esp-idf-svc`) controller for `ESP32_Relay_AC_X2` (`303E32AC210`): series hardware relay interlock, `invert_direction`, verified A/B OTA rollback bootloader, locked WPA2 fallback AP (`motor-setup`), unauthenticated `/health`, authenticated Web UI + offline Swagger (`/docs`) + safe hardware self-tests, `UART0` serial CLI, optional MQTT/MQTTS, WS2812 user guide, optional OLED, Schemdraw + KiCad schematics, TOGAF requirements & market contenders, operating contracts, ADRs (`0010`–`0050`), verification matrix, and versioned release packaging.
+| <<sec-pip-root,`pi-programmer/`>> | Bare 32-bit Trixie Lite Raspberry Pi Zero W programmer: host health, shutdown, port 80 portal, and `pi-flash`. Optional Waveshare HAT adds status/QR and shutdown label; optional UPS adds canonical SPARE battery telemetry and protection.
+| <<sec-scripts,`scripts/`>> | Containerized PlantUML, Schemdraw (`#FFF→#AAF` PNG gradient), and KiCad CLI diagram generator plus AsciiDoc HTML/PDF documentation builder and published HTML integrity gate.
+| <<sec-license,`LICENSE`>> | MIT license. Commercial reuse is permitted; third-party notices remain in force.
+|===
+
+:imagesdir: projector-screen-controller/images
+include::projector-screen-controller/README.adoc[leveloffset=+1]
+
+:imagesdir: pi-programmer/images
+include::pi-programmer/README.adoc[leveloffset=+1]
+
+include::scripts/README.adoc[leveloffset=+1]
+
+[[sec-license]]
+== License
+
+[literal]
+----
+include::LICENSE[]
+----

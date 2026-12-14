@@ -1,0 +1,48 @@
+[[sec-psc-verification]]
+= Projector Screen Controller Verification Matrix
+ifndef::bookflag[]
+:toc: right
+:sectnums:
+:sectnumlevels: 4
+:toclevels: 4
+endif::bookflag[]
+
+Architecture states intent.
+Verification tests the hypothesis.
+Every check traces to explicit requirements (`REQ-*`) and Architecture Decision Records (`ADR-0010`–`ADR-0050`).
+
+== Verdict Taxonomy
+
+Verification tests hypotheses.
+An unexpected system outcome is a *deviation*, never a test failure.
+
+* `PASS` — Hypothesis confirmed. Observed behavior matches expected result.
+* `DEVIATION` — Hypothesis refuted. Observed behavior diverges from expected result; drives a code fix or ADR update.
+* `SKIPPED` — Test not executed due to a documented blocking dependency or precondition. Must state the reason.
+* `FAILED` — Test harness or execution environment broke before the hypothesis could be evaluated (for example, a test container segfault). Fix the test, not the system under test.
+
+== Verification Summary
+
+[%header,cols="2,2,1,1,1,1,1"]
+|===
+| Suite | TOGAF Architecture Domain | Total | Pass | Deviation | Skipped | Failed
+| <<ver-psc-01,01 — Core Logic & Interlock>> | Application (Pure-Rust Control Core) | 9 | 9 | 0 | 0 | 0
+| <<ver-psc-02,02 — Standalone Boot & Board HW>> | Technology (Hardware & Offline Platform) | 5 | 4 | 0 | 1 | 0
+| <<ver-psc-03,03 — Wi-Fi, mDNS, API & Security>> | Technology (Network, Discovery & Security) | 6 | 5 | 0 | 1 | 0
+| <<ver-psc-04,04 — A/B OTA, Serial Flash & LTS>> | Technology (Build, Deploy & Recovery) | 7 | 6 | 0 | 1 | 0
+| <<ver-psc-05,05 — MQTT, MQTTS (TLS) & Brownout>> | Application & Integration (Messaging) | 6 | 6 | 0 | 0 | 0
+| <<ver-psc-06,06 — 220VAC Harness & Enclosure>> | Physical (Mains Safety & Mechanical) | 4 | 0 | 0 | 4 | 0
+|===
+
+:bookflag:
+include::01-core-unit.adoc[leveloffset=+1]
+
+include::02-standalone-and-hw.adoc[leveloffset=+1]
+
+include::03-wifi-mdns-api.adoc[leveloffset=+1]
+
+include::04-ota-and-lts.adoc[leveloffset=+1]
+
+include::05-mqtt-and-tls.adoc[leveloffset=+1]
+
+include::06-mains-and-enclosure.adoc[leveloffset=+1]

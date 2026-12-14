@@ -1,0 +1,77 @@
+[[sec-pip-root]]
+= Pi Programmer Platform
+ifndef::bookflag[]
+:toc: right
+:sectnums:
+:sectnumlevels: 4
+:toclevels: 4
+ifndef::imagesdir[:imagesdir: images]
+endif::bookflag[]
+
+This directory holds everything about one box: the Raspberry Pi Zero W microcontroller programmer (`piz-programmer`).
+The tree follows the `home/platforms/<box>/` pattern so it can relocate cleanly into `../home/platforms/pi-programmer/` after proof of concept.
+
+Hardware first.
+Slim 32-bit Raspberry Pi OS Lite (Trixie) is the OS.
+Only the Pi is required.
+Start bare; add an e-paper HAT, then a UPS if useful.
+The bare host provides programmer tools, the portal, `/health`, `/api/host`, and SSH shutdown.
+SPARE provides Bearer-authenticated portal shutdown (`POST /api/shutdown`) even without a UPS; default `generic` deployment disables battery policy but enables operator shutdown.
+When a UPS is fitted and a UPS profile selected, SPARE owns its fuel gauge on `/dev/i2c-1`, enforces mandatory graceful shutdown below `30%` (with a 60 s charging-trend check), and warns at `<= 50%`.
+`serial-getty@ttyS0` exposes the 115200 baud out-of-band console over UART.
+`pi-programmer-epd-status` always refreshes host status, triggered every 2 minutes and by USB serial `udev` hotplug.
+New installs default to `EPD_MODEL=none`; existing display configuration is preserved.
+Selecting `epd2in13_V2` adds status and operator-token QR to an optional Waveshare HAT.
+The port 80 portal serves guide/host status without either peripheral.
+Missing UPS telemetry means `available:false`, not a failed Pi.
+Missing optional hardware does not block deployment; SSH, package or backend installation errors still report real delivery failures.
+
+== Directory Navigation
+
+[%header,cols="1,3"]
+|===
+| Path | Purpose
+| <<sec-pip-hardware,`hardware.adoc`>> | Pi Zero W Rev 1.1 specs, UPS-Lite v1.2 (`0x36`), Waveshare 2.13 V2 e-Paper HAT, GPIO pin map.
+| <<sec-pip-setup,`setup.adoc`>> | Bare microSD card (slim 32-bit Trixie Lite) to working AVR/ESP programmer runbook.
+| <<sec-pip-docker,`docker/README.adoc`>> | Port 80 guide/status/shutdown portal (`portal/`) and Alpine `arm/v6` flasher (`flasher/` → `pi-flash`).
+| <<sec-pip-adrs,`adr/README.adoc`>> | Architecture decision records (`ADR-0010`).
+| `install.sh` / `deploy.sh` | Bare-Trixie host installer and workstation SSH deploy wrapper.
+| `bin/epd-status.py` | Status + QR renderer polling SPARE (`172.17.0.1:8093`), writing `/var/lib/pi-programmer/host-status.json`.
+| `config/` | `/etc/default/pi-programmer` and `99-pi-programmer-usb-serial.rules` (udev hotplug trigger).
+| `systemd/` | `pi-programmer-epd-status.service`, `.timer` (`OnActiveSec=30s` + `OnCalendar=*:0/2`), and `pi-programmer-epd-shutdown.service` (invoked synchronously by canonical `spare-poweroff` to draw `SYSTEM DOWN` by default, or the opt-in airport-safe `USB Data Logger / Type 5 v2 / SER# 192717` Code-39 barcode label when checked in the portal UI).
+|===
+
+== Quick Deploy
+
+See <<sec-pip-setup,Pi Programmer Setup>> for full bare-SD provisioning and verification steps:
+
+[source,bash]
+----
+# Bare Pi: host health, guide, flash tools and SPARE operator shutdown; no battery policy
+./pi-programmer/deploy.sh sean@10.251.2.119
+
+# Add a fitted display (reboot first if SPI was newly enabled)
+./pi-programmer/deploy.sh --skip-spare --epd-model epd2in13_V2 sean@10.251.2.119
+
+# Add a fitted UPS; enable <30% battery policy and <=50% warnings
+./pi-programmer/deploy.sh --spare-profile ups-lite-auto sean@10.251.2.119
+----
+
+Portal operator shutdown requires the external canonical SPARE installer/binary (`SPARE_DIR`), not a UPS or HAT.
+If that software is missing, deployment reports the missing backend; guide/host health and `ssh <pi> sudo poweroff` remain available.
+Enter the operator token manually in the portal when no display is fitted.
+
+== Related Sibling Repos
+
+* `../home/services/spare/` — canonical SPARE cross-Pi UPS & zero-race shutdown service (`SPARE_DIR`).
+* `../HR/infra/cortex/platform/` — reference Waveshare e-paper status pattern (`bin/epd-status.py`).
+* `../home/platforms/` — target relocation home for `pi-programmer` once proven.
+
+:bookflag:
+include::hardware.adoc[leveloffset=+1]
+
+include::setup.adoc[leveloffset=+1]
+
+include::docker/README.adoc[leveloffset=+1]
+
+include::adr/README.adoc[leveloffset=+1]

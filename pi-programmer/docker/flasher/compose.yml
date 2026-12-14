@@ -1,0 +1,21 @@
+name: pi-programmer-flasher
+
+services:
+  flasher:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: localhost/pi-programmer-flasher:latest
+    profiles:
+      - tools
+    devices:
+      - "${SERIAL_PORT:-/dev/ttyUSB0}:${SERIAL_PORT:-/dev/ttyUSB0}"
+    volumes:
+      - "${FIRMWARE_DIR:-/tmp}:/firmware:ro"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true

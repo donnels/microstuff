@@ -1,0 +1,77 @@
+[[ver-psc-04]]
+= 04 — A/B OTA Rollback, Serial Flash & Pinned LTS Build
+ifndef::bookflag[]
+:toc: right
+:sectnums:
+:sectnumlevels: 4
+:toclevels: 4
+endif::bookflag[]
+
+The live results below describe earlier commissioning.
+This revision's stricter helper and health fields have not been flashed or tested against the device.
+
+*TOGAF Domain:* Technology Architecture — reproducible build pipeline, initial serial provisioning, and dual-slot OTA lifecycle.
+Verifies digest-pinned `idf-rust` container builds, `pi-programmer` serial flashing, and bidirectional A/B OTA with bootloader rollback gate.
+
+== VER-OTA-01: Digest-Pinned LTS Container Build (`--locked`) [PASS]
+
+* *Architecture:* Reproducible build toolchain (`scripts/build.sh`, `Cargo.lock`, `partitions.csv`, `sdkconfig.defaults`).
+* *REQ / ADR:* `REQ-LTS-01`, `ADR-0050`.
+* *Dependencies:* Podman or Docker on x86_64 host; `./scripts/build.sh`.
+* *Expected:* Builds `firmware.bin`, 4 MB `firmware-merged.bin`, and `SHA256SUMS` using pinned `espressif/idf-rust` digest and `--locked` with zero compiler warnings.
+* *Actual:* Passed (2026-12-13): compiled in 16.68 s with 0 warnings (`firmware.bin` = 1,388,304 B, 70.61% of 1.92 MB slot).
+* *Verdict:* `PASS`
+
+== VER-OTA-02: Bare-Metal Serial Flash via `pi-programmer` [PASS]
+
+* *Architecture:* Serial provisioning path (`pi-flash`, `scripts/flash-serial.sh`, `UART0` header).
+* *REQ / ADR:* `REQ-OTA-03`, `ADR-0010`, `ADR-0050`.
+* *Dependencies:* `piz-programmer` (`10.251.2.119`), 4-wire 3.3 V FTDI (`3.3V`/`RXD`/`TXD`/`GND`, mains OFF).
+* *Expected:* Writes `firmware-merged.bin` at `0x0` after holding `IO0` + tapping `RST`; board boots cleanly into `ota_0`.
+* *Actual:* Passed live via `piz-programmer` `/dev/ttyUSB0` (`pi-flash` + `esptool.py 4.8.1`).
+* *Verdict:* `PASS`
+
+== VER-OTA-03: Bidirectional Streaming A/B Web OTA & Rollback Gate [PASS]
+
+* *Architecture:* Dual-slot `ota_0`/`ota_1` partitions, `POST /update`, and `EspOta::mark_running_slot_valid()`.
+* *REQ / ADR:* `REQ-OTA-01`, `REQ-OTA-02`, `REQ-SEC-01`, `ADR-0050`.
+* *Dependencies:* Live STA board (`admin:start`), `./scripts/flash-ota.sh`.
+* *Expected:* Streams raw `firmware.bin` into inactive slot (`ota_0` ↔ `ota_1`), reboots, verifies Wi-Fi + HTTP startup, confirms slot valid, and reports new slot on `/health`.
+* *Actual:* Passed live across 5 flips (`ota_0` → `ota_1` → `ota_0` → `ota_1` → `ota_0` → `ota_1`; 2026-12-14: 1,388,816 B safety-fixed firmware uploaded in 21 s, healthy in `ota_1`; live `STOP`+`UP` entered `REVERSING_WAIT` and repeat `UP` kept counting down to original ceiling).
+* *Verdict:* `PASS`
+
+== VER-OTA-04: Bad Firmware OTA Automatic Bootloader Rollback [PASS]
+
+* *Architecture:* ESP-IDF bootloader `CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y` + unconfirmed `PENDING_VERIFY` slot rejection (`main.rs`, `scripts/build.sh`).
+* *REQ / ADR:* `REQ-OTA-01`, `REQ-OTA-02`, `ADR-0050`.
+* *Dependencies:* Live bench ESP32 flashed at `0x0` with verified custom rollback bootloader (`sha256: e57532b1...`) running confirmed `ota_1`; opt-in fault-injection build (`cargo build --release --locked --features ota-rollback-fault-test`, panics after relay-LOW init and before `mark_running_slot_valid()`); `POST /update`.
+* *Expected:* Streaming the faulty image writes `ota_0` (`PENDING_VERIFY`), panics on boot before `mark_running_slot_valid()`, and the bootloader automatically marks `ota_0` `ABORTED` and rolls back to `ota_1` (`GET /health` returns `200 OK` with `"ota_slot":"ota_1"` and reset `uptime_s`).
+* *Actual:* Passed live (2026-12-14) after resolving initial `DEVIATION` (root cause: `espflash save-image --merge` previously omitted `--bootloader`; fixed with explicit `--bootloader` + byte-for-byte `0x1000` SHA-256 gate + cold serial re-flash via `piz-programmer`). Uploaded 397,968 B `ota-rollback-fault-test` image into `ota_0` from `ota_1` (`uptime_s: 20`); within 5 s the bootloader rejected the unconfirmed panic and automatically rolled back to `ota_1` (`{"ok":true,"ota_slot":"ota_1","uptime_s":0}`).
+* *Verdict:* `PASS`
+
+== VER-OTA-05: Air-Gapped (`--network=none`) Offline Rebuild [SKIPPED]
+
+* *Architecture:* Offline LTS reproducibility (`scripts/build.sh`, `CARGO_CACHE_DIR`, `EMBUILD_CACHE_DIR`, digest-pinned `espressif/idf-rust`).
+* *REQ / ADR:* `REQ-LTS-01`, `ADR-0050`.
+* *Dependencies:* Archived populated Cargo registry + populated ESP-IDF `.embuild` cache (or a baked offline OCI builder image); `podman run --network=none`.
+* *Expected:* `./scripts/build.sh` compiles `firmware.bin` and `firmware-merged.bin` with zero network access (`--network=none`) and zero external Python/PyPI/GitHub fetches.
+* *Actual:* Skipped — cold offline test reached ESP-IDF's Python bootstrap (`embuild` / `idf_tools.py`), which still queried external indexes. Archiving only the base container image and golden binary does not prove offline rebuild; populated Cargo + `.embuild` cache archive or baked offline builder image is tracked in Step 4 of the Delivery Plan.
+* *Verdict:* `SKIPPED`
+
+== VER-OTA-06: Versioned Release Package & Provenance Manifest [PASS]
+
+* *Architecture:* Release packager (`scripts/package-release.sh`) and CI Job 3 (`code`).
+* *REQ / ADR:* `REQ-LTS-01`, `ADR-0050`.
+* *Dependencies:* Fresh `build/firmware.bin`, `build/firmware-merged.bin`, `build/SHA256SUMS`; `./scripts/package-release.sh`.
+* *Expected:* Assembles `build/release/projector-screen-controller-v<ver>-<sha>.tar.gz` containing `firmware.bin`, `firmware-merged.bin`, `Cargo.lock`, `sdkconfig.defaults`, `partitions.csv`, MIT `LICENSE`, `manifest.json` (source commit, board rev `303E32AC210`, toolchain digest, dependency SHA-256s, verification counts), and verified `SHA256SUMS`.
+* *Actual:* Passed locally (`package-release.sh` verified tarball, `manifest.json`, and `sha256sum -c SHA256SUMS`).
+* *Verdict:* `PASS`
+
+== VER-OTA-07: Helper Rejects False Success [PASS]
+
+* *Architecture:* `flash-ota.sh` preflight, bounded requests and post-reboot health validation.
+* *REQ / ADR:* OTA operating contract, `ADR-0010`.
+* *Dependencies:* `./scripts/test-ota.sh`; real helper with mocked `curl` and `sleep`, synthetic ESP32 app descriptor.
+* *Expected:* Only the expected other slot, matching ELF SHA-256, healthy JSON and confirmed boot succeed. Unchanged slot, rollback, wrong image, pending boot, malformed/unhealthy response, timeout and bad preflight do not.
+* *Actual:* Ten mocked scenarios pass, covering both slot directions, delayed reboot and rollback after an unconfirmed new slot. No upload or hardware actuation occurred.
+* *Verdict:* `PASS` for helper tests only; live strict verification remains uncommissioned.

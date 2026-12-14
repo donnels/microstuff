@@ -1,0 +1,37 @@
+@startuml
+footer (C)2026 Sean Donnellan
+skinparam BackgroundColor #fff/aaf
+skinparam Shadowing 1
+skinparam componentStyle rectangle
+
+node "Build Host (Steam Deck / x86_64)" as host {
+  component "idf-rust (ESP32) / arduino-cli (AVR)" as build
+  component "pi-programmer/deploy.sh\n+ home/services/spare/SPARE_install.sh" as deploy
+}
+
+node "Pi Zero W (armv6l, 32-bit Trixie Lite)\npiz-programmer" as pi {
+  component "SPARE (Rust, :8093)\nauto-off <30% (60s trend) · warn <=50%\nPOST /api/shutdown (normal | airport)" as spare
+  component "spare-poweroff\n/run/spare-shutdown-mode" as poff
+  component "pi-programmer-epd-status\n(2 min timer + udev + shutdown hook)" as epdsvc
+  component "serial-getty@ttyS0\n115200 baud OOB console" as uart
+  component "pi-flash container (esptool/avrdude)\n+ arduino-cli (AVR)" as flash
+  node "Docker Engine" {
+    component "pi-programmer-portal\nnginx:1.28-alpine :80\n(status + airport-safe checkbox)" as portal
+  }
+}
+
+component "UPS-Lite v1.2\nMAX17040 (I2C 0x36)" as ups
+component "Waveshare 2.13 V2 e-Paper HAT\n(SPI0 + GPIO 17/18/24/25)" as eink
+component "Target MCU\n(AVR / ESP8266 / ESP32)" as mcu
+
+deploy --> pi : SSH + tar / scp
+build --> flash : firmware-merged.bin (0x0)
+ups --> spare : /dev/i2c-1 (0x36)
+spare --> epdsvc : GET 172.17.0.1:8093/api/power
+spare --> portal : proxy /api/power & /api/shutdown
+spare --> poff : SPARE_SHUTDOWN_MODE
+poff --> epdsvc : sync stop before poweroff
+epdsvc --> portal : /var/lib/pi-programmer/host-status.json
+epdsvc --> eink : status + #token QR / SYSTEM DOWN / airport barcode
+flash --> mcu : /dev/ttyUSB0 or /dev/ttyACM0
+@enduml

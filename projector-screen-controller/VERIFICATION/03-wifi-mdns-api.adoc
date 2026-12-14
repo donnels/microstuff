@@ -1,0 +1,65 @@
+[[ver-psc-03]]
+= 03 — Wi-Fi STA, mDNS, Web API & Security
+ifndef::bookflag[]
+:toc: right
+:sectnums:
+:sectnumlevels: 4
+:toclevels: 4
+endif::bookflag[]
+
+*TOGAF Domain:* Technology Architecture — LAN connectivity, mDNS service discovery, HTTP API, Swagger UI, and access control.
+Verifies STA persistence, `projector-screen.local` discovery, unauthenticated `/health`, constant-time Basic Auth, offline Swagger, and Wi-Fi link recovery.
+
+== VER-WIFI-01: Wi-Fi STA Connect & NVS Persistence [PASS]
+
+* *Architecture:* Wi-Fi STA client & NVS configuration store (`config.rs`, `main.rs`).
+* *REQ / ADR:* `REQ-OPS-01`, `REQ-BIZ-01`, `ADR-0030`.
+* *Dependencies:* 2.4 GHz LAN Wi-Fi; credentials saved via `/settings`.
+* *Expected:* Board saves Wi-Fi to NVS, reboots cleanly, obtains LAN IP, and reconnects across AC power cycles.
+* *Actual:* Passed live: joined LAN at `10.251.2.112`, persisted across reboots and 16,983 s continuous AC uptime.
+* *Verdict:* `PASS`
+
+== VER-WIFI-02: RFC 6762 mDNS Discovery (`projector-screen.local`) [PASS]
+
+* *Architecture:* Zero-dependency UDP `:5353` mDNS responder (`mdns.rs`).
+* *REQ / ADR:* `REQ-FUNC-01`, `ADR-0030`.
+* *Dependencies:* Live STA board (`ota_0` build), Linux workstation with `getent`/`avahi`.
+* *Expected:* `projector-screen.local` resolves to board IPv4 without router lookup; `GET http://projector-screen.local/health` returns `200 OK` with `"hostname":"projector-screen.local"`.
+* *Actual:* Passed live (2026-12-13): `getent hosts projector-screen.local` returned `10.251.2.112`; `curl http://projector-screen.local/health` returned `200 OK`.
+* *Verdict:* `PASS`
+
+== VER-WIFI-03: Unauthenticated `/health` & Constant-Time Basic Auth [PASS]
+
+* *Architecture:* HTTP auth middleware (`web.rs`, `screen_core::constant_time_eq`).
+* *REQ / ADR:* `REQ-SEC-01`, `REQ-SEC-02`, `ADR-0030`.
+* *Dependencies:* Live STA board (`admin:start` PoC password), `curl`.
+* *Expected:* `GET /health` returns `200` without auth. Missing or wrong credentials on `/api/status`, `/api/*`, `/docs`, `/update` return `401`. Valid credentials return `200`.
+* *Actual:* Passed live (2026-12-13): `/health` = `200`; `/api/status` with `admin:wrong` = `401`, with `admin:start` = `200`.
+* *Verdict:* `PASS`
+
+== VER-WIFI-04: Direct Motion REST API & Offline Swagger (`/docs`) [PASS]
+
+* *Architecture:* `EspHttpServer` REST routes & embedded OpenAPI 3.0.3 (`web.rs`, `openapi.rs`).
+* *REQ / ADR:* `REQ-FUNC-01`, `REQ-SEC-01`, `ADR-0030`.
+* *Dependencies:* Live STA board, `curl` / browser with zero internet access.
+* *Expected:* `POST /api/up`, `/api/down`, `/api/stop`, `/api/jog/up`, `/api/jog/down` execute cleanly. `/openapi.json` serves valid OpenAPI 3.0.3; `/docs` renders zero-CDN Swagger UI.
+* *Actual:* Passed live on `10.251.2.112`: `/openapi.json`, `/docs`, and direct motion endpoints returned `200 OK`.
+* *Verdict:* `PASS`
+
+== VER-WIFI-05: Wi-Fi STA Drop Detection & Auto-Reconnect [SKIPPED]
+
+* *Architecture:* Non-blocking 2 s link monitor & 10 s async STA reconnect (`main.rs`).
+* *REQ / ADR:* `REQ-REL-01`, `ADR-0030`.
+* *Dependencies:* Live STA board; deliberate Wi-Fi AP drop/reboot (or temporary MAC block on AP).
+* *Expected:* Within 2 s of AP loss, `wifi_up` flips `false` and onboard LED blinks 250 ms while `IO0` STOP stays responsive. Board reconnects within 10 s of AP return.
+* *Actual:* Skipped — deliberate AP drop not executed during live LAN session (2 s link monitor and non-blocking 10 s reconnect implemented and flashed in `ota_0`).
+* *Verdict:* `SKIPPED`
+
+== VER-WIFI-06: Enqueue Acknowledgement Payloads [PASS]
+
+* *Architecture:* Firmware `responses.rs`, called by generic and direct HTTP motion handlers.
+* *REQ / ADR:* `REQ-FUNC-01`, operating acknowledgement contract, `ADR-0030`.
+* *Dependencies:* `./scripts/test.sh`; native compilation of the actual response builder.
+* *Expected:* Accepted commands return `200`, `ok:true`, `accepted:true`, canonical command and unchanged status fields. Fault/queue rejection returns `503`, `ok:false`, `accepted:false` and escaped error text.
+* *Actual:* Three native payload tests and the OpenAPI acknowledgement/rejection schema check pass. New health/fault fields and HTTP handler integration have not been exercised on a flashed board in this revision.
+* *Verdict:* `PASS` for host payload tests only; live integration remains uncommissioned.

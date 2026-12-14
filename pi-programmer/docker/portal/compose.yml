@@ -1,0 +1,33 @@
+name: pi-programmer-portal
+
+services:
+  portal:
+    image: docker.io/library/nginx:1.28-alpine
+    container_name: pi-programmer-portal
+    restart: unless-stopped
+    ports:
+      - "${PORTAL_BIND_ADDRESS:-0.0.0.0}:${PORTAL_PORT:-80}:8080"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./site:/usr/share/nginx/html:ro
+      - ${HOST_STATUS_DIR:-/var/lib/pi-programmer}:/usr/share/nginx/status:ro
+    read_only: true
+    tmpfs:
+      - /var/cache/nginx
+      - /var/run
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - SETGID
+      - SETUID
+    security_opt:
+      - no-new-privileges:true
+    labels:
+      pi-programmer.role: "portal"
+      pi-programmer.url: "http://${PORTAL_HOSTNAME:-piz-programmer.local}/"
+      spare.protected: "false"
+      spare.health.url: "http://host.docker.internal:8093/api/power"

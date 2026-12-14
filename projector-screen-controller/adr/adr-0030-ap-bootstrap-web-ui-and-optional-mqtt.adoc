@@ -1,0 +1,39 @@
+[[adr-psc-0030]]
+= ADR-0030: Captive AP Bootstrap, Authenticated Web UI, and Optional MQTT
+ifndef::imagesdir[:imagesdir: ../images]
+
+*Status:* Accepted
+
+*Date:* 2026-12-12
+
+== Context
+
+The controller must deploy cleanly into new Wi-Fi environments without recompiling credentials into firmware.
+An MQTT broker may be unavailable during initial setup, network outages, or standalone installations.
+The earlier ESP8266 sketch had three defects: it hardcoded MQTT broker settings, it overwrote saved Wi-Fi credentials on boot, and its `/save` endpoint dropped the softAP before replying to the browser.
+
+At the same time, LAN exposure of a mains motor controller without authentication allows accidental or unauthorized actuation.
+
+== Decision
+
+. *NVS configuration store:* Persist all runtime configuration in ESP-IDF NVS (namespace `screen`): Wi-Fi SSID/password, locked fallback AP WPA2 passphrase (`ap_pass`, `ap_chg`), Web UI username/password, `auth_changed` flag, MQTT enabled/TLS/host/port/user/password/prefix/CA PEM, travel limits, jog duration, and `invert_direction`.
+. *Locked fail-closed standalone captive AP (`motor-setup`, WPA2) with Wi-Fi scan:* On boot, if Wi-Fi SSID is empty or STA connection fails (or if `GPIO 0` is held LOW for 5 s), scan nearby 2.4 GHz networks first, then start a **WPA2-Personal locked** softAP `motor-setup` (`192.168.4.1`, AP+STA `Mixed` mode) with UDP captive portal DNS. The AP never fails open to passers-by: the 8–63 char WPA2 passphrase lives in NVS (preserved across 5 s `IO0` Wi-Fi clears, rotatable via `POST /api/ap-auth` or `UART0` CLI `ap-pass`) and is recorded or printed onto a side-of-box label/QR (`WIFI:T:WPA;S:motor-setup;P:<pass>;;`, e.g., via a small label printer). Once associated over WPA2, the AP serves the *full* motor control UI, clickable Wi-Fi network list (`GET /api/wifi/list` for cached read, `POST /api/wifi/scan` for live rescan), offline Swagger docs (`/docs`), and settings indefinitely so the screen remains usable even with no LAN Wi-Fi at hand.
+. *Safe credential save:* Writing Wi-Fi credentials saves to NVS, sends the HTTP confirmation to the client, waits 700 ms, and reboots cleanly into STA mode (or back into locked `motor-setup` AP if unreachable).
+. *Authenticated Web UI, REST API, mDNS & Swagger on STA (with unauthenticated `/health`):* Keep the HTTP server running permanently on port 80 and advertise `projector-screen.local` (`_http._tcp.local`) via a zero-dependency RFC 6762 mDNS responder. Monitor Wi-Fi STA link health every 2 s and trigger non-blocking reconnects every 10 s on drop. In standalone AP mode, WPA2 Wi-Fi association gates access to the HTTP UI. On LAN STA, keep `GET /health` unauthenticated (read-only JSON health probe) and require constant-time HTTP Basic authentication on all control, diagnostic, documentation, and OTA routes (`/`, `/settings`, `/docs`, `/swagger`, `/openapi.json`, `/api/*`, `/update`). Default bootstrap credentials are `admin` / `motor-setup` (and factory AP passphrase `motor-setup`) with a warning banner until both are rotated.
+. *Optional MQTT & MQTTS with reconnect sync:* Connect only when `mqtt_enabled = true`, `mqtt_host` is non-empty, and Wi-Fi STA is connected. Support both `mqtt://` (1883) and encrypted `mqtts://` (TLS 8883 with custom CA PEM from NVS or ESP-IDF CA bundle), LWT (`<prefix>/availability` = `offline`), and retained `<prefix>/state`. On every initial connect and every broker/Wi-Fi reconnect (`keep_alive = 15 s`, `reconnect = 5 s`), re-subscribe `<prefix>/command`, re-publish retained `online`, and republish live `<prefix>/state`. Saving changed MQTT settings in `/settings` persists to NVS and reboots cleanly to apply.
+. *Authenticated A/B Web OTA:* Stream raw `firmware.bin` to `POST /update` behind HTTP Basic Auth into the inactive A/B OTA slot with bootloader rollback enabled (see <<adr-psc-0050,ADR-0050>>).
+
+image::adr-0030-bootflow.png[Captive AP bootstrap and STA boot flow]
+
+== Consequences
+
+=== Positive
+
+* Zero reflashing required to change Wi-Fi, MQTT broker, passwords, timings, or direction polarity.
+* Full motor control and calibration remain available via Web UI even when MQTT is disabled or offline.
+* Eliminates the ESP8266 AP-drop and credential-overwrite bugs.
+
+=== Negative
+
+* HTTP Basic authentication over LAN is cleartext (no TLS on port 80); explicitly accepted by the sole owner (Sean Donnellan) for this single-household private VLAN deployment in <<sec-psc-contracts,Operating Contracts>>. Fallback AP `motor-setup` is WPA2-Personal locked (never fails open).
+* MQTTS is supported via `mqtts://` (TLS 8883) with custom CA PEM or public CA bundle; client-certificate mTLS can be added in NVS if required later.

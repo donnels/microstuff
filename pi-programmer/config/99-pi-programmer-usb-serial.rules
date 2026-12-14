@@ -1,0 +1,2 @@
+# Refresh pi-programmer e-paper HAT and host-status.json immediately on USB serial plug or unplug.
+ACTION=="add|remove", SUBSYSTEM=="tty", KERNEL=="ttyUSB[0-9]*|ttyACM[0-9]*", RUN+="/usr/bin/systemctl --no-block start pi-programmer-epd-status.service"

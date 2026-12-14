@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <link rel="stylesheet" href="/site.css">
+  <title>Pi Programmer</title>
+</head>
+<body>
+  <header>
+    <p class="eyebrow">Microcontroller Programmer Platform</p>
+    <h1 id="host-title">Pi Programmer</h1>
+    <p class="lede">Raspberry Pi Zero W (<code>armv6l</code>) with UPS-Lite fuel gauge, Waveshare 2.13 V2 e-paper HAT, UART console, and USB flash tools.</p>
+  </header>
+
+  <main>
+    <div id="battery-alert" class="alert-banner" role="alert" hidden></div>
+
+    <section aria-labelledby="health-heading">
+      <div class="section-head">
+        <h2 id="health-heading">Live Health &amp; UPS</h2>
+        <span id="last-refresh" class="muted">loading…</span>
+      </div>
+
+      <div class="grid">
+        <article class="card" id="ups-card">
+          <h3>UPS (SPARE)</h3>
+          <p class="metric" id="ups-pct">--</p>
+          <dl>
+            <div><dt>Voltage</dt><dd id="ups-volts">--</dd></div>
+            <div><dt>Gauge</dt><dd id="ups-gauge">--</dd></div>
+            <div><dt>Policy</dt><dd id="ups-policy">--</dd></div>
+            <div><dt>Status</dt><dd id="ups-note">checking…</dd></div>
+          </dl>
+        </article>
+
+        <article class="card">
+          <h3>Host</h3>
+          <p class="metric" id="host-ip">--</p>
+          <dl>
+            <div><dt>Disk / Temp</dt><dd id="host-disk-temp">--</dd></div>
+            <div><dt>Uptime</dt><dd id="host-uptime">--</dd></div>
+            <div><dt>E-Paper</dt><dd id="host-epd">--</dd></div>
+          </dl>
+        </article>
+
+        <article class="card">
+          <h3>Serial &amp; Tools</h3>
+          <p class="metric" id="host-usb">--</p>
+          <dl>
+            <div><dt>UART Console</dt><dd id="host-uart">--</dd></div>
+            <div><dt>AVR</dt><dd id="tool-avr">--</dd></div>
+            <div><dt>ESP</dt><dd id="tool-esp">--</dd></div>
+          </dl>
+        </article>
+      </div>
+    </section>
+
+    <section aria-labelledby="power-heading">
+      <h2 id="power-heading">Host Power Control (SPARE)</h2>
+      <div class="card">
+        <p id="shutdown-status" class="muted">Checking SPARE shutdown capability…</p>
+        <div class="token-row">
+          <input id="token-input" type="password" placeholder="Operator token (or scan e-paper QR)" autocomplete="off">
+          <button id="token-apply-btn" type="button" class="sec">Unlock</button>
+          <button id="token-clear-btn" type="button" class="sec">Lock</button>
+          <label class="airport-opt" style="display:inline-flex;align-items:center;gap:.4rem;font-size:.9rem">
+            <input id="airport-safe-chk" type="checkbox">
+            Airport-safe label (USB Data Logger · 192717)
+          </label>
+          <button id="shutdown-btn" type="button" class="danger" disabled>Shut down Pi</button>
+        </div>
+        <p id="shutdown-msg" class="muted"></p>
+      </div>
+    </section>
+
+    <dialog id="shutdown-dialog">
+      <h3>Shut down Raspberry Pi?</h3>
+      <p id="shutdown-dialog-desc">This sends an authenticated <code>POST /api/shutdown</code> request to host SPARE and powers off the Pi cleanly.</p>
+      <div class="dialog-actions">
+        <button id="cancel-shutdown-btn" type="button" class="sec">Cancel</button>
+        <button id="confirm-shutdown-btn" type="button" class="danger">Shut down now</button>
+      </div>
+    </dialog>
+
+    <section aria-labelledby="what-heading">
+      <h2 id="what-heading">What This Box Is</h2>
+      <ul>
+        <li><strong>Board:</strong> Raspberry Pi Zero W Rev 1.1 (<code>armv6l</code>, 32-bit Trixie Lite).</li>
+        <li><strong>UPS:</strong> UPS-Lite v1.2 (<code>MAX17040</code> on I2C <code>0x36</code>) managed by host SPARE (<code>:8093</code>): warns at &le; 50% on UI &amp; e-paper and enforces mandatory graceful shutdown below 30%.</li>
+        <li><strong>Display:</strong> Waveshare 2.13 inch V2 e-paper HAT updated every 2 minutes by <code>pi-programmer-epd-status.timer</code> and immediately on USB hotplug / shutdown.</li>
+        <li><strong>Access:</strong> This page is read-only and unauthenticated. All flashing happens over SSH or the 115200 baud UART console.</li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="howto-heading">
+      <h2 id="howto-heading">How To Use It</h2>
+
+      <h3>1. Connect</h3>
+      <pre><code id="cmd-ssh">ssh sean@&lt;pi-ip&gt;</code></pre>
+      <p class="muted">Out-of-band UART serial console (GPIO 14/15 / UPS-Lite USB-UART, 115200 8N1):</p>
+      <pre><code>picocom -b 115200 /dev/ttyUSB0</code></pre>
+
+      <h3>2. Flash Arduino (AVR)</h3>
+      <p>Compile and upload directly on the Pi:</p>
+      <pre><code>arduino-cli board list
+arduino-cli compile --fqbn arduino:avr:uno ~/sketch
+arduino-cli upload -p /dev/ttyACM0 --fqbn arduino:avr:uno ~/sketch</code></pre>
+
+      <h3>3. Flash ESP32 or ESP8266</h3>
+      <p>Compile on an x86_64 workstation (ARMv6 cannot run prebuilt Xtensa toolchains), then push the merged binary to the Pi and flash via the containerized <code>pi-flash</code> wrapper (<code>esptool</code> + <code>avrdude</code> in Alpine):</p>
+      <pre><code id="cmd-esp"># ESP32 merged 4 MB image at offset 0x0 (e.g. projector-screen-controller/build/firmware-merged.bin)
+scp firmware-merged.bin sean@&lt;pi-ip&gt;:/tmp/firmware-merged.bin
+ssh sean@&lt;pi-ip&gt; 'sudo pi-flash --port /dev/ttyUSB0 --dir /tmp -- esptool.py --chip esp32 --port /dev/ttyUSB0 --baud 460800 write_flash 0x0 /firmware/firmware-merged.bin'</code></pre>
+
+      <h3>4. Diagnostics</h3>
+      <pre><code># Read SPARE UPS API locally
+curl -s http://172.17.0.1:8093/api/power
+
+# Force an immediate e-paper refresh
+sudo /usr/local/sbin/pi-programmer-epd-status --force --verbose</code></pre>
+    </section>
+  </main>
+
+  <footer>Read-only local status page · <a href="/api/power">/api/power</a> · <a href="/api/host">/api/host</a></footer>
+  <script src="/app.js"></script>
+</body>
+</html>

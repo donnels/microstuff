@@ -1,0 +1,35 @@
+@startuml
+title Command, Invert, Jog, and Timeout Flow
+footer (C)2026 Sean Donnellan
+skinparam Shadowing 1
+skinparam BackgroundColor #fff/aaf
+skinparam activityBackgroundColor #fff/aaf
+
+start
+:Receive command (Web UI, MQTT, or GPIO 0);
+if (Command is STOP?) then (yes)
+  :Immediately set Relay 1 (Power) LOW;
+  :Clear pending reversal target;
+  :Enter STOPPING (100 ms -> Relay 2 LOW -> IDLE);
+  :Publish IDLE & STOP event;
+  stop
+else (no)
+  :Determine target direction (UP or DOWN)\nand duration (up_max_s / down_max_s / jog_ms);
+  if (Currently moving opposite direction?) then (yes)
+    :Set Relay 1 (Power) LOW;
+    :Store pending target + duration;
+    :Enter REVERSING_WAIT (1000 ms);
+  else (no)
+    :Keep Relay 1 (Power) LOW;
+    :Compute Relay 2 level using invert_direction;
+    :Set Relay 2 (Dir) -> enter SETTLING_DIR (100 ms);
+  endif
+endif
+
+:Non-blocking loop advances timers;
+:After settle: set Relay 1 (Power) HIGH;
+:Run until STOP or timer >= duration;
+:Set Relay 1 LOW -> 100 ms -> Relay 2 LOW -> IDLE;
+:Update LED, optional OLED, and optional MQTT;
+stop
+@enduml

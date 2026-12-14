@@ -1,0 +1,41 @@
+[[sec-pip-docker]]
+= Pi Programmer Containers
+ifndef::bookflag[]
+:toc: right
+:sectnums:
+:sectnumlevels: 4
+:toclevels: 4
+endif::bookflag[]
+
+Small multi-arch (`amd64`, `arm64`, `arm/v7`, `arm/v6`) containers packaged for the Raspberry Pi Zero W programmer host.
+Both Docker Engine (`compose.yml`) and direct Docker/Podman shell scripts are provided.
+
+[%header,cols="1,2,3"]
+|===
+| Directory | Image / Runtime | Purpose
+| `portal/` | `docker.io/library/nginx:1.28-alpine` (`compose.yml`, `run-portal.sh`) | Autostarting (`--restart unless-stopped`) port 80 how-to guide and live UPS/host status page. Read-only rootfs, `cap_drop: ALL`, proxies `/api/power`, `/api/capabilities`, and Bearer-authenticated `POST /api/shutdown` to host SPARE (`172.17.0.1:8093`).
+| `flasher/` | `docker.io/library/alpine:3.21` (`Dockerfile`, `compose.yml`, `flash.sh`) | On-demand 56 MiB flasher image (`esptool 4.8.1`, `avrdude 8.0`, `picocom 3.1`) installed as `/usr/local/bin/pi-flash`. Zero idle RAM, `--rm --read-only --cap-drop ALL`.
+|===
+
+== Portal (`portal/`)
+
+[source,bash]
+----
+# Direct Docker/Podman launch (port 80 on Pi)
+sudo /opt/pi-programmer/portal/run-portal.sh
+
+# Local Podman smoke test on workstation (port 18080)
+CONTAINER_ENGINE=podman PORTAL_BIND_ADDRESS=127.0.0.1 PORTAL_PORT=18080 ./pi-programmer/docker/portal/run-portal.sh
+----
+
+== Flasher (`flasher/`)
+
+[source,bash]
+----
+# Verify bundled tool versions
+sudo pi-flash
+
+# Flash merged ESP32 binary at offset 0x0
+sudo pi-flash --port /dev/ttyUSB0 --dir /tmp -- \
+  esptool.py --chip esp32 --port /dev/ttyUSB0 --baud 460800 write_flash 0x0 /firmware/firmware-merged.bin
+----

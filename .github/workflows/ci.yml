@@ -1,0 +1,110 @@
+name: CI (Images -> Docs -> Code)
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: ["**"]
+
+permissions:
+  contents: read
+
+jobs:
+  images:
+    name: 1. Generate Diagrams
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Render PlantUML and Schemdraw diagrams
+        run: ./scripts/DOCS_diagrams_generate.sh
+
+      - name: Upload generated diagrams
+        uses: actions/upload-artifact@v4
+        with:
+          name: rendered-diagrams
+          path: |
+            pi-programmer/images/*.png
+            pi-programmer/images/*.svg
+            projector-screen-controller/images/*.png
+            projector-screen-controller/images/*.svg
+
+  docs:
+    name: 2. Lint & Build Docs
+    needs: images
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Restore rendered diagrams
+        uses: actions/download-artifact@v4
+        with:
+          name: rendered-diagrams
+
+      - name: Lint standalone AsciiDoc sources and build GitHub Pages docs/
+        run: ./scripts/DOCS_build.sh
+
+      - name: Upload published docs/
+        uses: actions/upload-artifact@v4
+        with:
+          name: published-docs
+          path: docs/
+
+  code:
+    name: 3. Test & Build Code
+    needs: docs
+    runs-on: ubuntu-latest
+    env:
+      CONTAINER_ENGINE: docker
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Shell script syntax check
+        run: |
+          while IFS= read -r script; do
+            bash -n "$script"
+          done < <(find . -name '*.sh' -not -path './.git/*' | sort)
+
+      - name: Run Rust safety and HTTP payload unit tests
+        run: ./projector-screen-controller/scripts/test.sh
+
+      - name: Verify OTA helper and incremental Pi deployment
+        run: |
+          ./projector-screen-controller/scripts/test-ota.sh
+          ./pi-programmer/tests/test-deploy.sh
+
+      - name: Run pi-programmer Python unit tests
+        run: |
+          docker build -t localhost/microstuff-schemdraw:0.20 scripts/schemdraw
+          docker run --rm --entrypoint python3 \
+            -v "$PWD/pi-programmer:/work:ro" -w /work \
+            localhost/microstuff-schemdraw:0.20 \
+            -m unittest discover -s tests -v
+
+      - name: Cache ESP-IDF / Cargo build caches
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/microstuff-esp-cargo
+            ~/.cache/microstuff-esp-cargo-home
+            ~/.cache/microstuff-esp-embuild
+          key: esp32-idf-uid-v2-${{ hashFiles('projector-screen-controller/crates/screen-fw/Cargo.lock', 'projector-screen-controller/crates/screen-fw/sdkconfig.defaults', 'projector-screen-controller/scripts/toolchain.env') }}
+
+      - name: Build ESP32 Rust firmware (screen-fw --locked)
+        run: ./projector-screen-controller/scripts/build.sh
+
+      - name: Assemble versioned release package with provenance manifest
+        run: ./projector-screen-controller/scripts/package-release.sh
+
+      - name: Upload versioned firmware release package
+        uses: actions/upload-artifact@v4
+        with:
+          name: projector-screen-controller-release
+          path: |
+            projector-screen-controller/build/release/*.tar.gz
+            projector-screen-controller/build/release/*.tar.gz.sha256
+            projector-screen-controller/build/release/*/manifest.json
+            projector-screen-controller/build/release/*/SHA256SUMS

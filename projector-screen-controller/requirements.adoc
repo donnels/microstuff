@@ -1,0 +1,186 @@
+[[sec-psc-requirements]]
+= Projector Screen Controller Requirements
+ifndef::bookflag[]
+:toc: right
+:sectnums:
+:sectnumlevels: 4
+:toclevels: 4
+:imagesdir: images
+endif::bookflag[]
+
+== Architecture Vision (TOGAF Phase A)
+
+Replace an unreliable IR/mains control box on a 3 m motorized projector screen (220VAC 60KTYZ 15 RPM motor with mechanical top and bottom limit switches).
+Deliver a rock-solid, testable, locally manageable Rust (`esp-idf-svc`) controller on the `ESP32_Relay_AC_X2` (`303E32AC210`) carrier board with A/B OTA auto-rollback, optional plaintext or encrypted MQTT (`mqtts://`), authenticated LAN Web UI, full standalone AP operation with zero LAN Wi-Fi, optional OLED display, and physical 220VAC manual bypass switches.
+
+== Deployment Scope, Ownership, and Acceptance
+
+* *Installation scope:* Single installation in one household. This is not a commercial product, reusable multi-tenant offering, or distributed hardware kit.
+* *Owner and sole approver:* Sean Donnellan owns and approves all requirements, ADRs, operating contracts, security risk acceptances, and releases. No external change board applies.
+* *Final acceptance criterion (WAF):* Wife / Family Acceptance Factor. The household watches a movie on the 3 m screen, and the screen goes up and down reliably via home automation, standalone phone control, or physical wall toggle if electronics fail.
+* *Acceptable downtime and recovery (RTO):*
+** *Screen motion RTO:* `0 s`. Flipping `SW1` to `Man` and holding `SW2` drives the motor directly on 220VAC even if the ESP32 is unpowered or dead.
+** *Smart-control RTO:* `<= 15 min` for software/config recovery via automatic A/B OTA rollback or `IO0` 5 s Wi-Fi reset to `motor-setup` AP. On hardware board failure, no cold spare is stocked—`SW1`/`SW2` carry the screen with `0 s` downtime until a replacement board is ordered and flashed.
+* *Budget, spares, support term, and licensing:*
+** *Hardware budget:* ~45–80 EUR for the installed unit (carrier board, enclosure filament, 220VAC toggle switches, WAGO 221-413 connectors, optional OLED/WS2812). No stocked cold spare (`SW1`/`SW2` manual bypass covers hardware failure indefinitely).
+** *Support term:* 3+ years personal maintenance (re-flash or rebuild on demand from archived artifacts and pinned toolchain).
+** *Licensing and compliance:* MIT (see <<sec-license,License>> / repository root `LICENSE`); commercial reuse is permitted. Third-party components retain their own licenses. This installation is a private experiment, not a certified product. MIT grants copyright permissions, not electrical safety approval or a compliance exemption. Market distribution requires a separate regulatory assessment; mains and enclosure acceptance remains open.
+
+=== Market Research: Commercial Contenders (12–25 EUR) vs Custom Build
+
+Three off-the-shelf 230VAC tubular-motor controllers represent the realistic commercial alternatives.
+Each contender is evaluated honestly on price, cloud dependency, API ownership, motor interlock, and dead-MCU fallback.
+
+==== Contender 1: Shelly 2PM Gen3 (replaces discontinued Shelly Plus 2PM)
+
+* *Typical EU price:* ~20–25 EUR.
+* *Cloud & account dependency:* Cloud-optional. Operates 100% locally out of the box with no vendor account.
+* *Interfaces & control:* Built-in Web UI, local HTTP JSON-RPC 2.0 API, native MQTT/MQTTS (custom CA), mDNS, Matter, and local mJS scripting. API schema is vendor-defined.
+* *Motor interlock & manual bypass:* Dual SPST relays interlocked in proprietary firmware (Cover Mode). External `S1`/`S2` switch inputs feed the MCU—if the Shelly PSU or MCU dies, wall switches stop moving the motor.
+* *Where it beats our build:* Half to a third of the hardware cost, compact CE-certified flush-mount housing (37×42×16 mm), dual-channel active power metering (automatic stall/end-stop detection and percentage position calibration), and internal overheat protection.
+* *Where our build beats it:* Closed proprietary firmware, no physical series-relay interlock, no dead-MCU 220VAC bypass, and vendor hardware lifecycle churn (Gen2 Plus 2PM is already discontinued).
+
+==== Contender 2: Sonoff DualR3
+
+* *Typical EU price:* ~12–16 EUR.
+* *Cloud & account dependency:* Cloud-first (eWeLink) out of the box. Stock LAN mode stays tied to the eWeLink ecosystem with no stock MQTT. True cloudless local operation requires opening the 230V enclosure and serial-flashing Tasmota or ESPHome over internal `TX`/`RX`/`3V3`/`GND` + `GPIO0`.
+* *Interfaces & control:* Stock: eWeLink app and LAN API. Reflashed: Tasmota or ESPHome Web UI and MQTT.
+* *Motor interlock & manual bypass:* Dual relays interlocked in firmware (Motor Mode). External switch inputs feed the MCU (dead MCU = dead wall switch).
+* *Where it beats our build:* Lowest retail price, compact CE-certified enclosure with DIN-rail clip, dual-channel power/current metering (`CSE7761`/`BL0930`), overload cutoff, and ESP32 silicon inside.
+* *Where our build beats it:* Cloudless out of the box without voiding stock firmware, owner-defined REST/Swagger/MQTT contract, physical series-relay interlock (`K1`→`K2`), and dead-MCU 220VAC manual bypass (`SW1`/`SW2`).
+
+==== Contender 3: Tuya Wi-Fi + 433 MHz RF Shutter Module (e.g., LoraTap / Smart Life)
+
+* *Typical EU price:* ~12–22 EUR.
+* *Cloud & account dependency:* Cloud-dependent by default (Tuya Smart / Smart Life app and external servers). Workarounds (`LocalTuya`) still require registering on the Tuya Developer cloud portal to extract local encryption keys. Newer units replaced ESP8266/ESP32 with proprietary Beken (`BK7231`) or Realtek modules, making custom firmware flashing brittle or impossible.
+* *Interfaces & control:* Tuya cloud app/API or `LocalTuya`; optional bundled 433 MHz handheld RF remote.
+* *Motor interlock & manual bypass:* Dual relays interlocked in proprietary firmware. Wall-switch inputs and RF pairing both depend on a live module PSU/MCU.
+* *Where it beats our build:* Cheap, tiny flush-mount footprint, and out-of-the-box 433 MHz handheld remote option.
+* *Where our build beats it:* Strictly cloudless (zero vendor account or developer-key extraction), open-source Rust firmware, owner-defined HTTP/Swagger/MQTT interface, physical series-relay interlock, dead-MCU manual bypass, and zero risk of silent silicon swaps away from ESP32.
+
+==== This Project (`ESP32_Relay_AC_X2` / Rust)
+
+* *Typical cost:* ~45–80 EUR installed (carrier board, switches, 4× WAGO 221-413, 3D-printed enclosure, optional OLED/WS2812), plus companion `pi-programmer` platform. No cold spare required (`SW1`/`SW2` bypass covers hardware failure).
+* *Cloud & account dependency:* Strictly cloudless by design. Zero vendor accounts, zero external servers, zero telemetry.
+* *Interfaces & control:* Owner-defined HTTP Web UI, REST API (`/api/*`, `/health`), offline OpenAPI/Swagger (`/docs`), optional MQTT/MQTTS (custom CA PEM), mDNS (`projector-screen.local`), `UART0` serial CLI, and standalone captive AP (`motor-setup`).
+* *Motor interlock & manual bypass:* Physical series-relay interlock (`K1` Power → `K2` Direction) makes simultaneous winding energization impossible even under firmware fault. Direct 220VAC manual bypass (`SW1`/`SW2`) drives the motor with zero electronics (`0 s` RTO).
+* *Honest drawbacks:* Costs 2–4× more than commercial modules, larger custom enclosure, no current/power metering or physical percentage position, and no commercial CE mark.
+
+==== Honest Comparison Verdict
+
+* *Commercial winner on pure product economics:* *Shelly 2PM Gen3* (~20–25 EUR). If the sole requirement were the cheapest, smallest, CE-certified local controller with power-metered end-stop detection and percentage positioning, Shelly 2PM Gen3 wins outright—it is already cloud-optional, supports native local MQTT/TLS and HTTP, and includes current and temperature sensing our board lacks. *Sonoff DualR3* (~12–16 EUR) competes only after serial-flashing Tasmota/ESPHome; *Tuya Wi-Fi+RF* (~12–22 EUR) fails our cloudless and long-term ownership requirements.
+* *Why we still build this controller:*
+. *Physical safety & dead-MCU contingency:* None of the three contenders offers a hardware series-relay interlock (`K1`→`K2`) or a direct 220VAC manual bypass (`SW1`/`SW2`) that works when the controller PSU or MCU fails.
+. *Strictly cloudless with an interface we own:* Zero vendor cloud, zero proprietary firmware, zero hardware-generation lock-in, and exact REST/Swagger/MQTT/AP contracts defined by the owner.
+. *Deliberate learning and engineering outcome:* A napkin sketch already solved the bare screen problem. This build intentionally costs more because the path—embedded Rust (`esp-idf-svc`), KiCad and Schemdraw schematics, TOGAF requirements and ADRs, deterministic safety tests, A/B OTA rollback, release provenance, and the `pi-programmer` platform—is part of the required outcome alongside movie-night WAF.
+
+=== PACE Resilience Model
+
+[%header,cols="1,2,3"]
+|===
+| Tier | Control Path | Failure Mode Covered
+| *Primary (P)* | Home automation (`MQTT` / `MQTTS`) | Normal daily movie-night operation from room scenes and automations.
+| *Alternate (A)* | Authenticated LAN Web UI / REST API (`http://projector-screen.local/`) | MQTT broker down, unconfigured, or bypassed from a phone browser.
+| *Contingency (C)* | Standalone captive AP (`motor-setup`, `192.168.4.1`) and physical 220VAC bypass (`SW1` / `SW2`) | LAN Wi-Fi dead (AP still works) or ESP32 dead/unpowered (`SW1`/`SW2` drive motor directly).
+| *Emergency (E)* | Household mains outage (no 220VAC) | The projector also has no power; the family looks for torches, not films. No UPS is needed on the screen controller.
+|===
+
+== Scope Boundaries and Explicit Optional Choices
+
+* *Core launch scope (required for WAF cutover):* `crates/screen-core` pure-Rust state machine + host unit tests, `crates/screen-fw` ESP-IDF Rust firmware, series relay interlock (`GPIO 16`/`17`), travel caps and jog control, authenticated LAN Web UI, standalone captive AP (`motor-setup`), optional MQTT/MQTTS client, A/B OTA with automatic rollback, onboard LED (`GPIO 23`), `IO0` button, physical 220VAC manual bypass (`SW1`/`SW2` + 4× WAGO 221-413), wall-mountable enclosure, and versioned release packaging.
+* *Explicit optional scope choices (non-blocking, not launch gates):*
+** *SSD1306 I2C OLED (`GPIO 21`/`22`):* Optional bench/enclosure status screen; auto-probed at boot and skipped cleanly when absent.
+** *External WS2812 RGB LED (`GPIO 18`):* Optional case indicator; onboard LED (`GPIO 23`) provides baseline status without external wiring.
+** *`pi-programmer` airport-safe e-paper label ("USB Data Logger · Type 5 v2 · Ser #192717"):* Optional travel utility on the companion programmer, disabled by default (`warning` / `SYSTEM DOWN` is default), never a controller launch dependency.
+* *Out of scope:* Mechanical screen axle, lead-screw end-stop microswitches, Home Assistant dashboard authoring, and cloud services.
+* *Physical observability limit:* Mechanical lead-screw limit switches cut mains power directly and manual 220VAC bypass toggles bypass the ESP32 completely. The controller therefore reports only commanded motion state, never fabricated physical screen position.
+
+== Stakeholders and Concerns
+
+[%header,cols="1,2,3"]
+|===
+| Stakeholder | Role | Primary Concerns
+| Household / Family | Daily operators (WAF) | Movie-night reliability; clean Up/Down/Stop/Jog via automation or phone; zero-downtime manual switch fallback (`SW1`/`SW2`).
+| Sean Donnellan | Owner, installer, sole approver | Mains safety, hardware relay interlock, software `invert_direction`, no-ladder A/B OTA rollback, honest LTS rebuildability, and hands-on learning across Rust/KiCad/TOGAF.
+| Home automation broker | Optional MQTT/MQTTS peer | Retained state, LWT availability, optional TLS 8883 with custom homelab CA, clean standalone operation when broker is absent.
+|===
+
+== Requirements Catalogue
+
+=== Business, Standalone, and LTS Requirements
+
+[%header,cols="1,1,4,2,2"]
+|===
+| ID | Priority | Requirement | Verification | Trace
+| `REQ-BIZ-01` | MUST | Operate the 3 m projector screen reliably without IR line-of-sight or cloud dependencies, meeting household WAF across the PACE tiers. | Bench, live, and movie-night acceptance test | <<adr-psc-0030,ADR-0030>>
+| `REQ-STAND-01` | MUST | Operate standalone *without LAN Wi-Fi*: when unconfigured or saved Wi-Fi is unreachable, scan nearby 2.4 GHz networks and host a **locked WPA2-Personal** captive AP `motor-setup` (`192.168.4.1`, AP+STA Mixed mode; never fail open) offering full motor control (`UP`, `DOWN`, `STOP`, `JOG`), available network list, and settings indefinitely to clients carrying the passphrase or side-of-box QR label. | Boot with no Wi-Fi; confirm unauthenticated join is rejected; join with WPA2 key; verify network list & drive relays | <<adr-psc-0030,ADR-0030>>
+| `REQ-STAND-02` | MUST | Operate standalone *without MQTT*: disable MQTT cleanly by default and remain fully operable via Web UI if broker is disabled or unreachable. | Disable/stop broker; drive via Web UI | <<adr-psc-0030,ADR-0030>>
+| `REQ-STAND-03` | MUST | Operate standalone *without OLED display*: probe SSD1306 (`0x3C`) on `GPIO 21/22` at boot; use it if present and run cleanly with zero errors when absent. | Boot with and without OLED attached | <<adr-psc-0010,ADR-0010>>
+| `REQ-STAND-04` | MUST | Support physical 220VAC manual bypass (maintained `SW1` `Auto/OFF/Man` + momentary spring-return `SW2` `(UP)-OFF-(DN)` on 2-wire Schuko `L`/`N`) even when the ESP32 is unpowered or faulted (`0 s` motion RTO). | Wiring inspection & cold continuity check | <<adr-psc-0020,ADR-0020>>
+| `REQ-LTS-01` | MUST | Support 3+ year rebuildability and provenance via a digest-pinned `espressif/idf-rust` container, committed `Cargo.lock`, `sdkconfig.defaults`, `partitions.csv`, `--locked` build script, and versioned release packages (`package-release.sh`). True air-gapped `--network=none` rebuilds additionally require archiving the populated Cargo and ESP-IDF `.embuild` caches (or a baked offline OCI builder image) because cold `embuild` Python bootstrap accesses external indexes. | Online `--locked` build + `package-release.sh` (`VER-OTA-06`) and offline `--network=none` rebuild (`VER-OTA-05`) | <<adr-psc-0050,ADR-0050>>
+| `REQ-OPS-01` | MUST | Persist Wi-Fi, locked fallback AP WPA2 passphrase (`ap_pass`), Web UI credentials, MQTT/MQTTS parameters (including custom CA PEM), travel timings, jog duration, and direction inversion in NVS across reboots (and preserve `ap_pass` across 5 s `IO0` Wi-Fi clears). | Save settings, power-cycle, verify values | <<adr-psc-0030,ADR-0030>>, <<adr-psc-0040,ADR-0040>>
+|===
+
+=== OTA, Reliability, and Testability Requirements
+
+[%header,cols="1,1,4,2,2"]
+|===
+| ID | Priority | Requirement | Verification | Trace
+| `REQ-OTA-01` | MUST | Partition 4 MB flash with A/B dual OTA slots (`ota_0`, `ota_1`, 1.92 MB each) and enable `CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y`. | Inspect `partitions.csv` & `sdkconfig.defaults` | <<adr-psc-0050,ADR-0050>>
+| `REQ-OTA-02` | MUST | Support authenticated streaming Web OTA (`POST /update`) and confirm the running slot valid (`mark_running_slot_valid()`) only after Wi-Fi/AP and HTTP server start cleanly so broken or unconfirming images auto-rollback to the previous slot. | Good OTA (`VER-OTA-03`) and deliberate bad-firmware rollback test (`VER-OTA-04`) | <<adr-psc-0050,ADR-0050>>
+| `REQ-OTA-03` | MUST | Support initial bare-metal serial flashing via `pi-programmer` (`./scripts/flash-serial.sh` + `pi-flash`) using a single merged image (`firmware-merged.bin`) at offset `0x0`. | Flash via `pi-flash` on `10.251.2.119` | <<adr-psc-0010,ADR-0010>>, <<adr-psc-0050,ADR-0050>>
+| `REQ-TEST-01` | MUST | Separate pure-Rust motion/interlock logic (`crates/screen-core`) from hardware glue so all safety invariants, timings, jog pulses, direction inversion, and command parsing run via automated host `cargo test` in < 5 seconds. | Run `./scripts/test.sh` (all unit tests pass) | <<adr-psc-0050,ADR-0050>>
+| `REQ-REL-01` | MUST | Run a deterministic non-blocking control loop with hardware task watchdog enabled (`CONFIG_ESP_TASK_WDT_EN=y`) and async MQTT/TLS tasks so network stalls never block emergency `STOP` or relay cutoffs. | Code inspection & runtime responsiveness test | <<adr-psc-0020,ADR-0020>>, <<adr-psc-0050,ADR-0050>>
+|===
+
+=== Safety Requirements
+
+[%header,cols="1,1,4,2,2"]
+|===
+| ID | Priority | Requirement | Verification | Trace
+| `REQ-SAFE-01` | MUST | Wire Relay 1 (`GPIO 16`) as Power (ON/OFF) feeding Relay 2 (`GPIO 17`) as Direction (NC/NO) so both motor windings can never energize simultaneously, even under software fault. | Wiring inspection & multimeter check | <<adr-psc-0020,ADR-0020>>
+| `REQ-SAFE-02` | MUST | Initialize both relay outputs `LOW` at earliest boot and set `CONFIG_SPIRAM=n` (PSRAM conflicts with `GPIO 16`/`17`). | Boot relay check & `sdkconfig.defaults` | <<adr-psc-0010,ADR-0010>>, <<adr-psc-0020,ADR-0020>>
+| `REQ-SAFE-03` | MUST | Never change Power (`GPIO 16`) and Direction (`GPIO 17`) in the same normal tick. Hold Direction unchanged for at least 100 ms with Power `LOW` after every de-energize, and wait at least 100 ms after any Direction change before asserting Power `HIGH`—enforced in both `screen-core` and the `screen-fw` GPIO write guard. A failed write permits an immediate emergency Power-OFF attempt, never another Direction write. | Host safety harness (`VER-CORE-01`, `VER-CORE-06`, `VER-CORE-09`) & bench timing check | <<adr-psc-0020,ADR-0020>>
+| `REQ-SAFE-04` | MUST | Enforce a 1000 ms dead-time stop guard (plus 100 ms direction settle, >= 1100 ms total power-off) before energizing the opposite direction, even across an explicit `STOP` + opposite command in the same tick or within the 1000 ms window. | Host safety harness (`VER-CORE-02`, `VER-CORE-07`) & bench reversal test | <<adr-psc-0020,ADR-0020>>
+| `REQ-SAFE-05` | MUST | Define and enforce a hard **maximum continuous energized time** equal to `up_max_s * 1000` (Up) or `down_max_s * 1000` (Down), capped at `TRAVEL_MAX_S = 120 s`, measured from the first `power: false -> true` edge. Repeated same-direction commands (`up`, `jog_up`, `down`, `jog_down`) MUST NOT extend continuous energized time beyond this ceiling. | Host safety harness (`VER-CORE-03`, `VER-CORE-08`) & 5 s bench run | <<adr-psc-0040,ADR-0040>>
+| `REQ-SAFE-06` | MUST | Applying `STOP` cancels motion from any core state on that tick, preserving the 100 ms Direction hold. HTTP, MQTT and UART enqueue STOP in the shared FIFO; IO0 enqueues it after debounced release. This is not a safety-rated emergency-stop channel and has no guaranteed end-to-end bound under backlog or blocked I/O. | Host safety harness (`VER-CORE-02`, `VER-CORE-07`) & bench `IO0` tap test | <<adr-psc-0020,ADR-0020>>
+| `REQ-SAFE-07` | MUST | On any relay GPIO write error, retain the last confirmed shadow state, latch and report a fault, inhibit all digital motion and relay self-tests until reboot, and retry Power OFF without changing Direction. Software cannot prove a failed GPIO or welded relay is physically safe. | Injected write errors (`VER-CORE-09`); live fault reporting not yet commissioned | <<adr-psc-0020,ADR-0020>>
+| `REQ-SAFE-08` | MUST | Never claim physical screen position (`OPEN`/`CLOSED`) when end-stops and manual toggles are unobserved; report commanded states (`IDLE`, `MOVING_UP`, `MOVING_DOWN`, `SETTLING`). | API & MQTT payload inspection | <<adr-psc-0040,ADR-0040>>
+|===
+
+=== Hardware and Functional Requirements
+
+[%header,cols="1,1,4,2,2"]
+|===
+| ID | Priority | Requirement | Verification | Trace
+| `REQ-HW-01` | MUST | Target `ESP32_Relay_AC_X2` (`303E32AC210`, ESP32-WROOM-32E): `GPIO 16` Power relay, `GPIO 17` Direction relay, `GPIO 18` optional WS2812 LED, `GPIO 21/22` optional I2C OLED, `GPIO 23` onboard LED, `GPIO 0` (`IO0`) button, `EN` (`RST`) button, and 4-wire `3.3V/TX/RX/GND` bench FTDI UART. | Bench relay, LED, button test | <<adr-psc-0010,ADR-0010>>
+| `REQ-HW-02` | MUST | Provide software `invert_direction` in NVS and Web UI so swapped 220V Up/Down leads flip cleanly without rewiring mains. | Host unit test & bench toggle test | <<adr-psc-0020,ADR-0020>>
+| `REQ-HW-05` | MUST | Support holding `GPIO 0` for 5 seconds to clear Wi-Fi credentials and reboot into standalone AP mode (`motor-setup`). | Hold button 5 s; verify AP starts | <<adr-psc-0030,ADR-0030>>
+| `REQ-FUNC-01` | MUST | Support `up`, `down`, `stop`, `jog_up`, and `jog_down` commands via Web UI, direct REST endpoints (`/api/up`, `/api/down`, `/api/stop`, `/api/jog/up`, `/api/jog/down`), optional MQTT/MQTTS, and `UART0` serial CLI, plus safe hardware self-tests (`/api/test/*` with Relay 1 Power strictly OFF) and offline OpenAPI/Swagger (`/docs`, `/openapi.json`). | Live API, Swagger, self-test, and MQTT test | <<adr-psc-0030,ADR-0030>>, <<adr-psc-0040,ADR-0040>>
+| `REQ-FUNC-02` | MUST | Allow setting `up_max_s` (5–120 s, default 35 s), `down_max_s` (5–120 s, default 35 s), and `jog_ms` (100–5000 ms, default 750 ms) from Web UI with strict clamping. | Host unit test & Web UI test | <<adr-psc-0040,ADR-0040>>
+| `REQ-FUNC-05` | MUST | Allow configuring MQTT enable, TLS (`mqtts://`), broker host, port, username, password, topic prefix, and custom CA PEM from the Web UI without recompiling. | Configure broker in `/settings`; verify pub/sub | <<adr-psc-0030,ADR-0030>>, <<adr-psc-0050,ADR-0050>>
+| `REQ-FUNC-06` | SHOULD | Publish retained `<prefix>/state`, `<prefix>/availability` (with MQTT LWT `offline`), and event `<prefix>/status` messages when MQTT is enabled and connected. | Subscribe with `mosquitto_sub`; disconnect power to verify LWT | <<adr-psc-0030,ADR-0030>>
+|===
+
+=== Security Requirements
+
+[%header,cols="1,1,4,2,2"]
+|===
+| ID | Priority | Requirement | Verification | Trace
+| `REQ-SEC-01` | MUST | Expose `GET /health` unauthenticated (read-only JSON health probe) while requiring constant-time HTTP Basic authentication (configurable user/pass in NVS) on all LAN STA control, settings, self-test, Wi-Fi scan, Swagger/OpenAPI (`/docs`, `/swagger`, `/openapi.json`), and OTA upload (`/update`) routes. | `curl /health` returns `200`; unauthenticated `/api/*`, `/docs`, `/update` return `401` | <<adr-psc-0030,ADR-0030>>
+| `REQ-SEC-02` | MUST | Never fail open on fallback AP: enforce WPA2-Personal (`8..63` printable ASCII passphrase in NVS, recorded or printed on an enclosure label/QR), allow direct HTTP access only after WPA2 association in AP mode, and display a warning banner on LAN STA if either the default Web UI password or default AP passphrase has not been rotated. | Verify WPA2 auth on `motor-setup`, AP vs STA HTTP auth, and default-credential warning banner | <<adr-psc-0030,ADR-0030>>
+| `REQ-SEC-03` | MUST | Support encrypted MQTTS (TLS port 8883) with certificate verification via custom homelab CA PEM in NVS or ESP-IDF public CA bundle, with insecure skip disabled (`CONFIG_ESP_TLS_INSECURE=n`). | Connect to TLS Mosquitto broker with custom CA | <<adr-psc-0050,ADR-0050>>
+| `REQ-SEC-04` | MUST | Never commit Wi-Fi, MQTT, Web UI passwords, or private keys to git. | `git status` & repo audit | <<adr-psc-0030,ADR-0030>>
+|===
+
+== Requirements Traceability Summary
+
+[%header,cols="1,2,3"]
+|===
+| ADR | Title | Requirements Addressed
+| <<adr-psc-0010,ADR-0010>> | `ESP32_Relay_AC_X2` Platform and Optional Peripherals | `REQ-HW-01`, `REQ-STAND-03`, `REQ-SAFE-02`, `REQ-OTA-03`
+| <<adr-psc-0020,ADR-0020>> | Series Relay Hardware Interlock and Direction Inversion | `REQ-STAND-04`, `REQ-SAFE-01`, `REQ-SAFE-03`, `REQ-SAFE-04`, `REQ-SAFE-06`, `REQ-REL-01`, `REQ-HW-02`
+| <<adr-psc-0030,ADR-0030>> | Captive AP Bootstrap, Authenticated Web UI, and Optional MQTT | `REQ-BIZ-01`, `REQ-STAND-01`, `REQ-STAND-02`, `REQ-OPS-01`, `REQ-FUNC-01`, `REQ-FUNC-05`, `REQ-FUNC-06`, `REQ-HW-05`, `REQ-SEC-01`, `REQ-SEC-02`, `REQ-SEC-04`
+| <<adr-psc-0040,ADR-0040>> | Timed Travel Caps, Jog Control, and State Honesty | `REQ-SAFE-05`, `REQ-SAFE-08`, `REQ-FUNC-01`, `REQ-FUNC-02`, `REQ-OPS-01`
+| <<adr-psc-0050,ADR-0050>> | Rust (`esp-idf-svc`), A/B OTA Rollback, MQTTS, and Pinned LTS Container | `REQ-LTS-01`, `REQ-OTA-01`, `REQ-OTA-02`, `REQ-OTA-03`, `REQ-TEST-01`, `REQ-REL-01`, `REQ-FUNC-05`, `REQ-SEC-03`
+|===

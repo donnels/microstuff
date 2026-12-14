@@ -1,0 +1,40 @@
+[package]
+name = "screen-fw"
+version = "1.0.0"
+edition = "2021"
+description = "ESP32-WROOM-32E (ESP32_Relay_AC_X2) projector screen controller firmware"
+license = "MIT"
+publish = false
+
+[[bin]]
+name = "screen-fw"
+harness = false
+
+[profile.release]
+opt-level = "s"
+lto = "thin"
+
+[profile.dev]
+debug = true
+opt-level = "z"
+
+[features]
+default = ["std"]
+std = ["esp-idf-svc/std", "esp-idf-svc/alloc", "esp-idf-svc/binstart"]
+# Opt-in fault injection for VER-OTA-04: panics after relay-LOW init and before
+# `mark_running_slot_valid()` so the ESP-IDF bootloader rolls back automatically.
+ota-rollback-fault-test = []
+
+[dependencies]
+screen-core = { path = "../screen-core" }
+anyhow = "1"
+log = "0.4"
+embedded-svc = "0.28"
+esp-idf-svc = { version = "0.51", default-features = false }
+esp-idf-hal = { version = "0.45", features = ["rmt-legacy"] }
+esp-idf-sys = "0.36"
+ssd1306 = "0.9"
+embedded-graphics = "0.8"
+
+[build-dependencies]
+embuild = "0.33"

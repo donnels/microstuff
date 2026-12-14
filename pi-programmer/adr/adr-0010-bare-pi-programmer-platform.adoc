@@ -1,0 +1,47 @@
+[[adr-pip-0010]]
+= ADR-0010: Bare Raspberry Pi Zero W Programmer Platform
+ifndef::imagesdir[:imagesdir: ../images]
+
+*Status:* Accepted
+
+*Date:* 2026-12-12
+
+== Context
+
+We need a small Raspberry Pi Zero W (`armv6l`, 427 MiB RAM) to flash microcontrollers and expose host health and shutdown. Battery backup and Waveshare e-paper are optional upgrades.
+The host will be reinstalled bare from a slim 32-bit Raspberry Pi OS Lite (Trixie) image.
+We want this directory (`pi-programmer/`) to follow the `home/platforms/<box>/` pattern so it can relocate cleanly to the `home` repository after proof of concept.
+
+Prebuilt ESP8266 and ESP32 cross-compilers target ARMv7 or x86_64 and fail with `SIGILL` or exhaust RAM on `armv6l`.
+AVR toolchains (`arduino-cli`, `arduino:avr`, `avrdude`) and `esptool` run reliably on `armv6l`.
+
+== Decision
+
+Treat `pi-programmer` as a hardware-first platform with four software boundaries:
+
+The minimum hardware is the Pi.
+Default deployment uses SPARE `generic` with operator shutdown enabled and battery policy disabled, and `EPD_MODEL=none`.
+Missing I2C/SPI peripherals must not gate host health or shutdown.
+Adding a HAT selects its driver; adding a UPS selects its policy profile.
+SPARE remains an external software dependency for portal shutdown; SSH shutdown works without it.
+
+. *Host health and shutdown via canonical SPARE; optional UPS telemetry:* Reuse the static `armv6l` Rust binary from `home/services/spare/` (`wainlux-spare.service`, HTTP on `172.17.0.1:8093`). Operator shutdown works without a UPS. With a UPS fitted and its profile selected, enforce mandatory graceful shutdown below `30%` (with 60 s charging-trend inference), and warn at `<= 50%`. Canonical `/usr/local/sbin/spare-poweroff` invokes the optional HAT shutdown screen only when configured. Do not write a second I2C fuel-gauge daemon or duplicate `spare-poweroff`.
+. *Out-of-band serial console:* Enable `enable_uart=1`, `console=serial0,115200`, and `serial-getty@ttyS0.service` so the UPS-Lite onboard USB-UART exposes a 115200 baud login console when Wi-Fi is down.
+. *Host status, optional multi-revision e-paper & port 80 portal:* Adapt `epd-status.py` as `pi-programmer-epd-status` (new-install default `none`; `epd2in13_V2` is the confirmed fitted driver). Refresh host health on a 2-minute timer and USB serial `udev` hotplug regardless of HAT presence. A configured HAT adds QR and shutdown screens. The portal serves guide/host status and SPARE operator shutdown without a HAT.
+. *Split build and containerized flash for ESP targets:* Compile AVR sketches on-Pi or off-Pi (`arduino-cli` + `avrdude`). Compile ESP32/ESP8266 firmware on an x86_64 workstation and flash over Pi USB via the containerized `pi-flash` wrapper (`esptool 4.8.1`, `avrdude 8.0`, `picocom 3.1`), followed by Web OTA after first flash.
+
+image::pi-programmer.png[Pi programmer platform architecture]
+
+== Consequences
+
+=== Positive
+
+* Supports bare Pi, Pi plus HAT, and Pi plus HAT/UPS. `deploy.sh` installs host services and SPARE when the canonical installer is available.
+* Uses ~1 MiB RAM for always-on UPS monitoring instead of a Python web daemon.
+* Zero GPIO pin conflicts between UPS-Lite v1.2 (I2C GPIO 2/3, UART GPIO 14/15) and Waveshare 2.13 e-paper HAT (SPI0 GPIO 8/10/11, control GPIO 17/18/24/25).
+* Relocates into `home/platforms/pi-programmer/` without structural changes.
+
+=== Negative
+
+* Requires an x86_64 build host for ESP8266 and ESP32 compilation.
+* Depends on the canonical `home/services/spare/` service (or a release tarball `dist/spare-*.tar.gz`) for the prebuilt `spare` binary and `spare-poweroff` wrapper.

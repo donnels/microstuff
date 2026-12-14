@@ -1,0 +1,26 @@
+@startuml
+title Non-Blocking Motion State Machine (Series Interlock)
+footer (C)2026 Sean Donnellan
+skinparam Shadowing 1
+skinparam BackgroundColor #fff/aaf
+skinparam Linetype polyline
+hide empty description
+
+[*] --> IDLE : Boot (R1=LOW, R2=LOW)
+
+IDLE --> SETTLING_DIR : UP / DOWN / JOG_UP / JOG_DOWN\n[set R2 dir, R1=LOW]
+SETTLING_DIR --> MOVING_UP : 100 ms elapsed (target=UP)\n[R1=HIGH, start timer]
+SETTLING_DIR --> MOVING_DOWN : 100 ms elapsed (target=DOWN)\n[R1=HIGH, start timer]
+SETTLING_DIR --> STOPPING : STOP / IO0 tap\n[R1=LOW]
+
+MOVING_UP --> STOPPING : STOP / IO0 tap / timer expired (up_max_s or jog_ms)\n[R1=LOW]
+MOVING_DOWN --> STOPPING : STOP / IO0 tap / timer expired (down_max_s or jog_ms)\n[R1=LOW]
+
+MOVING_UP --> REVERSING_WAIT : DOWN / JOG_DOWN\n[R1=LOW, R2=LOW, wait 1000 ms]
+MOVING_DOWN --> REVERSING_WAIT : UP / JOG_UP\n[R1=LOW, R2=LOW, wait 1000 ms]
+
+REVERSING_WAIT --> SETTLING_DIR : 1000 ms elapsed\n[set R2 new dir]
+REVERSING_WAIT --> STOPPING : STOP / IO0 tap\n[cancel pending target]
+
+STOPPING --> IDLE : 100 ms elapsed\n[R1=LOW, R2=LOW]
+@enduml

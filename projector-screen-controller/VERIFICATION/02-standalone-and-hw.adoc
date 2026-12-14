@@ -1,0 +1,56 @@
+[[ver-psc-02]]
+= 02 — Standalone Boot, Board Hardware & Serial CLI
+ifndef::bookflag[]
+:toc: right
+:sectnums:
+:sectnumlevels: 4
+:toclevels: 4
+endif::bookflag[]
+
+*TOGAF Domain:* Technology Architecture — `ESP32_Relay_AC_X2` (`303E32AC210`) board peripherals and offline standalone operation.
+Verifies captive AP bootstrap without Wi-Fi, boot Wi-Fi scan, relay safe state, onboard LED, hardware self-tests, `UART0` CLI, and optional OLED/WS2812.
+
+== VER-STAND-01: Locked WPA2 Standalone AP (`motor-setup`) & Boot Wi-Fi Scan [PASS]
+
+* *Architecture:* Fail-closed WPA2-Personal captive AP+STA (`Mixed`) bootstrap & Wi-Fi scanner (`main.rs`, `config.rs`, `web.rs`).
+* *REQ / ADR:* `REQ-STAND-01`, `REQ-BIZ-01`, `REQ-SEC-02`, `ADR-0030`.
+* *Dependencies:* Flashed `ESP32_Relay_AC_X2` (fixed rollback bootloader + WPA2 AP build) on onboard AC PSU; fresh NVS (no saved Wi-Fi).
+* *Expected:* Relays stay silent (`LOW`). Board scans nearby 2.4 GHz SSIDs, brings up **WPA2-Personal locked** `motor-setup` (`192.168.4.1`, rejects open join), and serves full UI plus clickable SSID list once associated with the WPA2 passphrase / enclosure QR label.
+* *Actual:* Passed live (2026-12-14) after full `0x0` serial flash: board booted into locked WPA2 `motor-setup` AP, operator joined with WPA2 passphrase and configured LAN Wi-Fi (`"ap_locked": true` verified on `10.251.2.112`).
+* *Verdict:* `PASS`
+
+== VER-STAND-02: Onboard Status LED & Boot Relay Silence [PASS]
+
+* *Architecture:* Early-boot GPIO init (`GPIO 16`/`17` relays, `GPIO 23` LED) & RF TX cap (`14 dBm`).
+* *REQ / ADR:* `REQ-SAFE-02`, `REQ-HW-01`, `ADR-0010`.
+* *Dependencies:* Powered `ESP32_Relay_AC_X2` on onboard PSU (`CONFIG_ESP_PHY_MAX_WIFI_TX_POWER=14`).
+* *Expected:* Relays stay `LOW` through boot and Wi-Fi RF cal. Onboard LED lights at boot: solid ON in STA idle, 1.5 s/0.5 s pulse in AP idle, brisk blink while moving.
+* *Actual:* Passed live on `10.251.2.112`: relays silent at boot, onboard LED blinks on motion and holds solid in STA idle.
+* *Verdict:* `PASS`
+
+== VER-STAND-03: Safe Hardware Self-Test API (`/api/test/*`) [PASS]
+
+* *Architecture:* Diagnostic self-test controller (`hardware.rs`, `web.rs`).
+* *REQ / ADR:* `REQ-FUNC-01`, `REQ-SAFE-01`, `ADR-0010`.
+* *Dependencies:* Live board (`admin:start`), `curl`.
+* *Expected:* `GET /api/test` lists targets. `POST /api/test/led` and `POST /api/test/relay_dir` run with Relay 1 Power strictly `LOW`; `relay_dir` returns `409 Conflict` while moving.
+* *Actual:* Passed live on `10.251.2.112`: `/api/test` returned targets; `led` and dry-click `relay_dir` executed safely.
+* *Verdict:* `PASS`
+
+== VER-STAND-04: Headless Optional OLED Probe & UART0 CLI [PASS]
+
+* *Architecture:* Optional I2C SSD1306 probe (`GPIO 21`/`22`, `0x3C`) & `UART0` serial CLI (`cli.rs`).
+* *REQ / ADR:* `REQ-STAND-03`, `REQ-HW-01`, `REQ-FUNC-01`, `ADR-0010`.
+* *Dependencies:* Board without OLED attached; 4-wire 3.3 V FTDI on bench (mains OFF).
+* *Expected:* Absent OLED logs headless mode cleanly (`"oled":false`) with zero crashes. `UART0` (`115200 8N1`) accepts `help`, `status`, motion, Wi-Fi, and test commands.
+* *Actual:* Passed: `"oled":false` cleanly reported on `/health` and `/api/status`; `cli.rs` compiled and verified on bench serial.
+* *Verdict:* `PASS`
+
+== VER-STAND-05: External WS2812 & Attached OLED Visual Check [SKIPPED]
+
+* *Architecture:* RMT WS2812 driver (`GPIO 18`) & optional SSD1306 OLED (`GPIO 21`/`22`).
+* *REQ / ADR:* `REQ-HW-01`, `REQ-STAND-03`, `ADR-0010`.
+* *Dependencies:* Pin headers soldered to `303E32AC210`; WS2812 wired to `5V`/`GND`/`GPIO 18`; optional OLED wired to `3.3V`/`GND`/`GPIO 21`/`22`.
+* *Expected:* `POST /api/test/neopixel` cycles R/G/B/W. Attached OLED reports `"oled":true` and renders live state plus `OLED TEST OK`.
+* *Actual:* Skipped — pin headers not yet soldered on `303E32AC210` (initial serial flash used hand-held jumper wires).
+* *Verdict:* `SKIPPED`

@@ -1,0 +1,40 @@
+[[adr-psc-0010]]
+= ADR-0010: ESP32_Relay_AC_X2 Platform and Optional Peripherals
+ifndef::imagesdir[:imagesdir: ../images]
+
+*Status:* Accepted
+
+*Date:* 2026-12-12
+
+== Context
+
+The previous draft targeted a NodeMCU v2 (ESP8266) wired to a separate 2-channel relay module.
+The actual hardware on hand is an integrated `ESP32_Relay_AC_X2` (`303E32AC210`) carrier board with an ESP32-WROOM-32E module, two onboard 220VAC relays, and an onboard mains PSU.
+The enclosure design in `openscad-examples/openscad/house-projector-control/` specifies an ESP32, a WS2812 status LED behind a lid light pipe, and an optional SSD1306 OLED.
+
+The `ESP32_Relay_AC_X2` hardwires Relay 1 to `GPIO 16`, Relay 2 to `GPIO 17`, an onboard LED to `GPIO 23`, a tactile boot/stop button to `GPIO 0` (`IO0`), and a hardware reset button to `EN` (`RST`).
+It exposes default ESP32 I2C pins (`GPIO 21` SDA, `GPIO 22` SCL) and general GPIOs (`GPIO 18`, `GPIO 19`, etc.) on edge headers.
+It has no onboard USB-to-UART bridge; initial flashing connects 4 wires (`3.3V`, `RXD`, `TXD`, `GND`) from an FTDI USB-TTL adapter and uses the onboard `IO0` and `RST` buttons to enter download mode.
+
+== Decision
+
+Target ESP-IDF v5.3 (`xtensa-esp32-espidf`, Rust `esp-idf-svc` — see <<adr-psc-0050,ADR-0050>>) using the canonical GPIO pin map in <<psc-gpio-pinout,GPIO Pinout>> (illustrated below).
+
+Do not enable PSRAM build flags (`CONFIG_SPIRAM=n`) because `GPIO 16` and `GPIO 17` belong to the onboard relays.
+Probe optional SSD1306 OLED (`0x3C` on `GPIO 21`/`GPIO 22`) once at boot and disable cleanly when absent.
+Build a merged flash image (`firmware-merged.bin`) on the x86_64 workstation and flash over the 4-wire 3.3 V FTDI UART header using `pi-programmer` (`pi-flash`) with mains disconnected.
+
+image::circuit-esp32-pinout.png[ESP32_Relay_AC_X2 low-voltage schematic and pinout]
+
+== Consequences
+
+=== Positive
+
+* Matches the physical `ESP32_Relay_AC_X2` board and the OpenSCAD enclosure design.
+* Gains native ESP-IDF NVS (`EspNvs`), `EspHttpServer` (UI, REST API, offline Swagger `/docs`), captive UDP DNS, `EspOta` A/B rollback, and `UART0` serial CLI without third-party filesystem hacks.
+* Runs cleanly with or without the optional OLED attached.
+
+=== Negative
+
+* Initial flash requires a 3.3 V USB-to-TTL adapter and pulling `IO0` low on reset (with mains power disconnected).
+* The `303E32AC210` PCB is fit-tested against `Control-Electronics.scad`, but keyhole wall-mounting slots (for wall screws) still need to be added to the OpenSCAD model before printing the final enclosure.

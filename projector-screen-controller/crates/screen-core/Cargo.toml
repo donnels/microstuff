@@ -1,0 +1,9 @@
+[package]
+name = "screen-core"
+version = "1.0.0"
+edition = "2021"
+description = "Pure-Rust series-interlock motion state machine for projector-screen-controller"
+license = "MIT"
+publish = false
+
+[dependencies]

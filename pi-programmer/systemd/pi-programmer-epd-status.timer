@@ -1,0 +1,10 @@
+[Unit]
+Description=Refresh Pi programmer e-paper status
+
+[Timer]
+OnActiveSec=30s
+OnCalendar=*:0/2
+AccuracySec=15s
+
+[Install]
+WantedBy=timers.target

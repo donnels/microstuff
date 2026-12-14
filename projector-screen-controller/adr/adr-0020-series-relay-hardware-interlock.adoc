@@ -1,0 +1,49 @@
+[[adr-psc-0020]]
+= ADR-0020: Series Relay Hardware Interlock and Direction Inversion
+ifndef::imagesdir[:imagesdir: ../images]
+
+*Status:* Accepted
+
+*Date:* 2026-12-12
+
+== Context
+
+The 60KTYZ 220VAC synchronous motor has separate Up and Down phase windings.
+Energizing both windings simultaneously can damage the motor or trip protection.
+The earlier ESP8266 draft wired Relay 1 directly to Up and Relay 2 directly to Down, relying solely on software to prevent simultaneous energization.
+
+The enclosure specification in `openscad-examples/openscad/house-projector-control/Control-Electronics.txt` defines a superior hardware interlock:
+
+* Relay 1 switches mains **Power** (ON/OFF) to the common terminal of Relay 2.
+* Relay 2 selects **Direction** (`NC` = one direction, `NO` = the opposite direction).
+* Two external 220VAC 3-position toggle switches — maintained `SW1` (`Auto/OFF/Man`) and momentary spring-return `SW2` (`(UP)-OFF-(DN)`) — provide a complete electromechanical manual bypass on a 2-wire Schuko (`L`/`N`) mains feed.
+
+During physical installation, the two 220V motor direction wires connected to Relay 2 `NC` and `NO` may end up swapped relative to screen Up and Down.
+
+== Decision
+
+Implement the series Power + Direction relay model in a non-blocking state machine:
+
+. *Hardware interlock:* Relay 1 (`GPIO 16`) controls Power (`LOW` = off, `HIGH` = energized). Relay 2 (`GPIO 17`) controls Direction (`LOW` = NC, `HIGH` = NO).
+. *Break-before-make switching (never simultaneous):* Never change `GPIO 16` (Power) and `GPIO 17` (Direction) on the same tick, and never toggle `GPIO 17` while `GPIO 16` is `HIGH`. To start motion: keep `GPIO 16 LOW`, set `GPIO 17` to target direction, wait `100 ms` (`SETTLING_DIR`), then set `GPIO 16 HIGH`.
+. *Stop sequence:* Immediately set `GPIO 16 LOW`, record `last_power_off_ms`, hold `GPIO 17` latched for `>= 100 ms` (`STOPPING`), then return `GPIO 17 LOW` to rest un-energized.
+. *Direction reversal guard (even across `STOP`):* On any opposite-direction command while moving, during `STOPPING`, or within `1000 ms` of `last_power_off_ms` (including `STOP` + opposite command in the same tick), cut `GPIO 16 LOW`, keep `GPIO 17` latched for the first `100 ms`, relax `GPIO 17 LOW`, hold `GPIO 16 LOW` until `1000 ms` after `last_power_off_ms` (`REVERSING_WAIT`), then set the new direction and settle `100 ms` (`>= 1100 ms` total power-off) before energizing `GPIO 16`.
+. *Defense-in-depth GPIO write guard:* Enforce the same `100 ms` power-off-before-direction-change and `100 ms` direction-change-before-power-on delays in `crates/screen-fw/src/main.rs` around every GPIO write so firmware never switches both relay pins in one loop iteration.
+. *Software direction inversion:* Store boolean `invert_direction` in NVS (default `false`) editable in the Web UI. When `false`, `UP` sets `GPIO 17 LOW` and `DOWN` sets `GPIO 17 HIGH`. When `true`, `UP` sets `GPIO 17 HIGH` and `DOWN` sets `GPIO 17 LOW`.
+. *Non-blocking loop:* Use monotonic `Instant` timestamps on a deterministic 20 ms tick loop in `crates/screen-core` instead of blocking delays so `STOP` (Web UI, MQTT, serial CLI, or `GPIO 0` tap) cuts `GPIO 16 LOW` immediately from any state.
+
+image::circuit-220v-motor.png[220VAC series relay hardware interlock and manual bypass schematic]
+
+== Consequences
+
+=== Positive
+
+* Simultaneous energization of both motor windings is physically impossible regardless of software bugs or boot glitches.
+* Swapped 220V Up/Down leads are corrected in software via `invert_direction` without reopening the mains box.
+* Manual bypass toggles operate independently of the ESP32.
+* `STOP` interrupts any settling or reversal wait immediately.
+
+=== Negative
+
+* Relay 2 clicks once to select direction before Relay 1 applies power, and returns to `LOW` 100 ms after Relay 1 cuts power.
+* Manual toggle operation is invisible to the ESP32.

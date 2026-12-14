@@ -1,0 +1,14 @@
+[Unit]
+Description=Render shutdown screen (SYSTEM DOWN or airport-safe barcode label) on Pi programmer e-paper
+After=multi-user.target wainlux-spare.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+EnvironmentFile=-/etc/default/pi-programmer
+ExecStart=/bin/true
+ExecStop=/usr/local/sbin/pi-programmer-epd-status --shutdown --verbose
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target

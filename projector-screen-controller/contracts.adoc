@@ -1,0 +1,119 @@
+[[sec-psc-contracts]]
+= Operating Contracts and Delivery Plan
+ifndef::bookflag[]
+:toc: right
+:sectnums:
+:sectnumlevels: 4
+:toclevels: 4
+:imagesdir: images
+endif::bookflag[]
+
+These contracts turn <<sec-psc-requirements,Requirements>> and <<sec-psc-adrs,ADRs>> into binding operational rules for the single-household installation.
+Sean Donnellan is the sole owner and approver of these contracts and all risk acceptances below.
+
+== Command Priority and Acknowledgement Contract
+
+=== Control Paths and Non-Overridable Constraints
+
+. *Physical 220VAC Manual Bypass (`SW1` / `SW2`):* Hardware override. `SW1 = OFF` disconnects the motor completely. `SW1 = Man` disconnects both ESP32 relays and feeds `SW2` directly to the motor (`0 s` RTO even if the ESP32 is dead).
+. *Firmware `STOP` (`IO0` tap, HTTP `/api/stop`, MQTT `stop`, UART `stop`):* Cancels core motion when consumed, holding Direction latched for `100 ms`. It shares the FIFO with motion and does not overtake earlier commands. IO0 sends STOP after debounced release. Only the physical bypass is independent of software scheduling.
+. *Queued Motion Commands (`up`, `down`, `jog_up`, `jog_down`):* All digital sources enqueue into one FIFO. The loop consumes at most 16 commands per nominal `20 ms` iteration before `MotionController::tick(now_ms)`, preventing queue drain from starving timers and Power-OFF retries. The queue itself is unbounded; no network-to-relay latency guarantee is claimed under backlog or blocked I/O.
+. *Hardware Safety Invariants (Non-Overridable):*
+** Never change Power and Direction on the same normal tick. After a GPIO error, an immediate Power-OFF retry takes precedence; Direction stays inhibited.
+** Hold Direction unchanged for `>= 100 ms` after Power drops `LOW`; wait `>= 100 ms` after any Direction change before asserting Power `HIGH` (enforced in both `screen-core` and the `screen-fw` GPIO write guard).
+** Opposite-direction motion waits `>= 1000 ms` dead-time plus `100 ms` direction settle (`>= 1100 ms` total power-off), including across `STOP` + opposite command in the same tick or within `1000 ms`.
+** The core commands Power OFF at `up_max_s * 1000` (Up) or `down_max_s * 1000` (Down), capped at `120 s`, measured from its first `power: false -> true` edge. Repeated commands cannot extend that deadline. Physical cutoff follows when the loop writes the output; host tests do not prove scheduling latency or contact behavior.
+** GPIO shadows advance only after successful writes. Any error latches `fault` until reboot, rejects new motion from every source, cancels self-tests, and retries Power OFF. A successful GPIO write confirms the command, not relay contacts or motor position.
+
+=== Acknowledgement Semantics
+
+* *HTTP REST (`/api/up`, `/api/down`, `/api/stop`, `/api/jog/up`, `/api/jog/down`, `/api/command`):* Synchronous enqueue acknowledgement returning `200 OK` JSON (`ok:true`, `accepted:true`, canonical `command`, current `state`, and all existing status fields). It does not promise execution or completed movement. Returns `503` with `ok:false`, `accepted:false` and `error` if the queue is disconnected or a latched relay fault rejects motion. STOP remains enqueueable during a fault. Returns `401 Unauthorized` without valid Basic Auth on LAN STA and `400 Bad Request` for unknown commands. Relay self-tests return `409 Conflict` while not `IDLE` or after a fault.
+* *MQTT (`<prefix>/command`):* Asynchronous. Accepted transitions publish an event string on `<prefix>/status` (`UP`, `DOWN`, `JOG_UP`, `JOG_DOWN`, `STOP`, `TIMEOUT_UP`, `TIMEOUT_DOWN`, `JOG_DONE`, `REVERSING_GUARD`) and update retained `<prefix>/state` (`IDLE`, `MOVING_UP`, `MOVING_DOWN`, `SETTLING`). Invalid payloads are ignored and logged.
+* *No physical position claim:* Acknowledgements confirm enqueue only; status reports commanded state. Mechanical end-stops and manual switches are unobserved.
+
+== Health (Liveness) vs Readiness Contract
+
+* *Health probe (`GET /health`, unauthenticated):* Returns existing fields plus `fault`, `ota_confirmed`, and `firmware_sha256` (the running app descriptor's ELF SHA-256). Returns `200` / `ok:true` only after boot confirmation and without a relay fault; otherwise `503` / `ok:false`. HTTP responsiveness alone is not proof that the control loop is progressing or that contacts are safe.
+* *Readiness criteria (per PACE tier):*
+** *Contingency AP Ready:* `ok == true` and `ap_mode == true` (device serving `motor-setup` on `192.168.4.1`).
+** *Alternate LAN Web Ready:* `ok == true`, `ap_mode == false`, and `wifi == true`.
+** *Primary Home-Automation Ready:* LAN Web Ready *and* `mqtt == "connected"` *and* retained `<prefix>/availability == "online"`.
+* *OTA Boot Confirmation Gate:* New firmware boots in `PENDING_VERIFY` and calls `mark_running_slot_valid()` only after Wi-Fi/AP initialization and HTTP server startup succeed. Any panic, watchdog reset, or boot hang before that point triggers automatic ESP-IDF bootloader rollback to the last working OTA slot.
+* *OTA Helper Success Gate:* `flash-ota.sh` first validates health and reads the current slot. Success requires healthy JSON from the other slot, `ota_confirmed:true`, and `firmware_sha256` matching the uploaded image's app descriptor. All requests have connect and total timeouts. Old-slot health, rollback, another image, missing identity and malformed responses are not success. The first upgrade from an older image permits preflight without identity; the target image must implement the strict fields.
+
+== MQTT and HTTP API Compatibility Contract
+
+* *Versioning policy:* API and MQTT contracts follow `v1.0` additive stability. Existing paths (`/health`, `/`, `/settings`, `/docs`, `/swagger`, `/openapi.json`, `/api/status`, `/api/up`, `/api/down`, `/api/stop`, `/api/jog/up`, `/api/jog/down`, `/api/command`, `/api/test`, `/api/test/*`, `/api/wifi/list`, `/api/wifi/scan`, `/api/ap-auth`, `/update`) and MQTT topics (`<prefix>/command`, `<prefix>/state`, `<prefix>/status`, `<prefix>/availability`) remain backward-compatible across `1.x` releases.
+* *Forward tolerance:* Clients must ignore newly added JSON keys in `/health`, `/api/status`, and `/api/test`.
+* *Breaking changes:* Renaming or removing any path, topic, or state token requires a `2.0` bump and an approved ADR.
+
+== Configuration Backup, Restore, and Credential Ownership
+
+* *Runtime persistence:* All mutable settings (Wi-Fi SSID/password, locked fallback AP WPA2 passphrase, Web UI user/password, MQTT host/port/TLS/user/password/CA PEM/prefix, `up_max_s`, `down_max_s`, `jog_ms`, `invert_direction`) live in ESP32 NVS (`0x9000`, `24 KB`) and survive OTA updates and reboots.
+* *Credential ownership:* Sean Donnellan owns all credentials and homelab CA material. PoC password `admin:start` and factory AP passphrase `motor-setup` stay only on the bench PoC unit and rotate on production cutover (with the rotated semi-random AP passphrase written down or printed on a side-of-box label/QR, e.g. with a small label printer). Secrets live strictly in device NVS, the physical enclosure label (AP key only), and the owner's personal password manager—never in git.
+* *Backup and restore procedure:*
+** *Backup:* Keep the versioned release tarball (`projector-screen-controller-v<ver>-<sha>.tar.gz` + `manifest.json`), measured `up_max_s`/`down_max_s`/`invert_direction` values in household notes, and secrets in the personal password manager.
+** *Replacement-board restore:* No cold spare is stocked (`SW1`/`SW2` manual bypass carries screen motion indefinitely). When a replacement board arrives, flash `firmware-merged.bin` at `0x0` via `pi-programmer` (`./scripts/flash-serial.sh`), join `motor-setup`, and restore Wi-Fi, credentials, MQTT, and travel timings via `/settings` or `UART0` CLI (`<= 15 min` once board is on the bench).
+** *Recovery resets:* Hold `IO0` for 5 s to wipe Wi-Fi and return to `motor-setup` AP; run `factory-reset` over `UART0` CLI (`115200 8N1`) to wipe all NVS keys.
+
+== Supported Hardware, Board, and OS Revisions
+
+[%header,cols="2,3,2"]
+|===
+| Component | Supported Revision | Mandatory Constraint
+| Controller carrier board | `ESP32_Relay_AC_X2` rev `303E32AC210` (`ESP32-WROOM-32E`, 4 MB flash) | `CONFIG_SPIRAM=n` (PSRAM conflicts with `GPIO 16`/`17`).
+| Screen motor | 220VAC 60KTYZ 15 RPM with internal mechanical top/bottom limit switches | Upstream-fused 2-wire Schuko feed; 4× WAGO 221-413 splices.
+| Firmware toolchain | `espressif/idf-rust:esp32_1.95.0.0@sha256:1f90203f...` (`scripts/toolchain.env`) | `--locked` build against committed `Cargo.lock`.
+| Companion programmer (`pi-programmer`) | Raspberry Pi Zero W (`armv6l`) or Pi 4 (`aarch64`), Debian 13 (Trixie) Lite | Bare Pi is valid. HAT and UPS are optional. Portal shutdown uses SPARE `v0.3.1+` even without a UPS; SSH shutdown needs neither.
+| Build / CI hosts | Steam Deck (`amd64`, `host-spawn podman`) and GitHub Actions `ubuntu-latest` (`docker`) | Identical containerized image, doc, test, build, and release gates.
+|===
+
+== Explicit Security Posture and Risk Acceptance (Household Environment)
+
+Approved by *Sean Donnellan* (Owner) for the single-household deployment:
+
+. *Fail-Closed Fallback AP (`motor-setup`, WPA2-Personal):* *ENFORCED (not open).*
+** *Design:* Fallback AP strictly requires WPA2-Personal (`8..63` char passphrase in NVS) and never fails open. Access details are written down or printed on the enclosure side via a Wi-Fi QR label (`WIFI:T:WPA;S:motor-setup;P:<pass>;;`, for example using a small label printer such as a Niimbot) so household operators with physical access can recover the screen while passers-by cannot associate or actuate the motor.
+** *Web UI in AP mode:* Once associated over WPA2, `http://192.168.4.1/` omits a redundant HTTP Basic Auth prompt for Contingency (C) usability.
+. *Cleartext LAN HTTP with Constant-Time Basic Auth on Port 80:* *ACCEPTED.*
+** *Scope:* Trusted private household VLAN (`10.251.2.0/24`) with no WAN port forwarding.
+** *Justification:* Avoids self-signed certificate friction on family phones and saves ESP32 TLS heap for encrypted MQTTS (`:8883` with verified CA PEM and `CONFIG_ESP_TLS_INSECURE=n`).
+. *Re-evaluation trigger:* Any WAN exposure, untrusted guest VLAN placement, or distribution outside this household revokes the cleartext LAN HTTP acceptance and requires a new ADR.
+
+== Dependency-Ordered Delivery Plan
+
+Execute strictly in order; each step blocks the next where noted.
+
+[%header,cols="1,2,2,3,2"]
+|===
+| Step | Deliverable | Prerequisite | Exit Criterion | Verification Gate
+| *1* | Fix `MotionController` safety transitions & `main.rs` hardware write guard | None | Zero simultaneous normal output flips; `STOP`+opposite respects `1000 ms` guard + `100 ms` settle; hard continuous energized cap enforced; GPIO errors latch motion inhibition; 20/20 core tests and 3/3 HTTP payload tests pass. | `VER-CORE-01`..`09`, `VER-WIFI-06` (`PASS`, host tests)
+| *2* | Versioned release packager (`package-release.sh`) & published HTML link gate (`DOCS_html_check.py`) | Step 1 | CI builds versioned release tarball + `manifest.json`; `docs/index.html` passes with 0 broken relative links, 0 dangling anchors, 100% `data:` images. | `VER-OTA-06` (`PASS`), `DOCS_html_check.py`
+| *3* | Cold serial re-flash fixed rollback bootloader & re-run `VER-OTA-04` | Step 2, mains OFF, `pi-programmer` | Flash fixed `firmware-merged.bin` at `0x0` (replaces generic `espflash` bootloader discovered in `VER-OTA-04` `DEVIATION`); re-run `ota-rollback-fault-test` OTA and confirm automatic rollback to working slot. | `VER-OTA-02`, `VER-OTA-03`, `VER-OTA-04` (`PASS`)
+| *4* | Air-gapped offline rebuild archive (`--network=none`) | Step 2 | Archived Cargo + `.embuild` caches (or baked offline OCI builder image) rebuild identical firmware under `--network=none`. | `VER-OTA-05`
+| *5* | Enclosure wall-mount revision | Fit-tested OpenSCAD model | Screw/keyhole wall-mounting geometry added in `openscad-examples/openscad/house-projector-control/` and test-printed. | `VER-HW-03`
+| *6* | 220VAC bench wiring, cold continuity, optional headers, and 60KTYZ load/EMI test | Steps 3, 5 | Cold continuity verified (`VER-HW-01`); `SW1`/`SW2` + 4× WAGO 221-413 + relays switch real 220VAC motor across >= 10 cycles with zero ESP32 brownouts or resets; optional OLED/WS2812 verified if fitted (`VER-STAND-05`). | `VER-HW-01`, `VER-HW-02`, `VER-STAND-05`
+| *7* | Production cutover, enclosure QR label & household WAF sign-off | Steps 3, 4, 6 | Rotate PoC `admin:start` Web password and fallback AP WPA2 passphrase (`VER-HW-04`); write down or print and affix the Wi-Fi QR + bypass label to the enclosure side; measure and store real 3 m screen `up_max_s` / `down_max_s` (+2–3 s margin); configure production MQTT/MQTTS; mount enclosure; complete family movie-night test across PACE tiers. | `VER-HW-04`, Household WAF (`REQ-BIZ-01`)
+|===
+
+== Enterprise Readiness Gap (Separate Scope)
+
+The current acceptance target remains one household.
+Enterprise readiness means reproducible delivery and accountable operation across other installations.
+More TOGAF documents alone do not establish either.
+These gates are not adopted commitments or completed work.
+
+[%header,cols="1,2,3"]
+|===
+| Domain | Current Boundary | Enterprise Gate
+| Business | One owner, household WAF, personal budget and support | Named product/service owners; target users and deployment volume; build-versus-buy economics; support funding, lifecycle and measurable availability/recovery targets.
+| Data | NVS settings and transient status | Versioned configuration and telemetry schemas; per-device identity; secure backup/restore and migration tests; audit retention and credential ownership rules.
+| Application | Tested pure core; shared FIFO; GPIO commands without contact feedback | Hardware-in-loop and overload/fault tests; measured STOP and timer latency; bounded admission and deliberate STOP handling; independent watchdog/fail-safe analysis. Assess contact or position feedback where the hazard analysis requires it.
+| Technology and safety | One carrier revision; mains/enclosure acceptance open | Independent hazard analysis and applicable electrical/EMC/radio compliance assessment; supported BOM/revisions; production tests, traceability, spares and qualified commissioning.
+| Delivery | Pinned locked build, local tests and Actions artifacts | Green remote CI on the release commit; signed, tagged releases; SBOM and dependency/license checks; protected signing keys; reproducible/offline rebuild evidence and tested signed OTA/rollback.
+| Operations and security | Trusted VLAN, Basic Auth, optional MQTTS, one operator | Secure provisioning, unique credentials, authenticated encrypted management, key rotation/revocation; fleet inventory, staged rollouts and observability; tested incident/recovery runbooks and a vulnerability response policy.
+| Process | Sole-owner approvals and manual evidence | Independent review of safety/release changes; automated acceptance evidence tied to each artifact; change/incident ownership, support and end-of-life policy; regular recovery drills.
+|===
+
+Work in order: close physical acceptance and release reproducibility; define the supported service and owners; then add security, fleet operation and measured non-functional gates.
+Do not remove the manual bypass to satisfy a software architecture diagram.

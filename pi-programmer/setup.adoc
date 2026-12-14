@@ -1,0 +1,152 @@
+[[sec-pip-setup]]
+= Pi Programmer Setup (Bare 32-bit Trixie Lite)
+ifndef::bookflag[]
+:toc: right
+:sectnums:
+:sectnumlevels: 4
+:toclevels: 4
+:imagesdir: images
+endif::bookflag[]
+
+== Goal
+
+Provision a blank 32-bit Raspberry Pi OS Lite (Trixie) microSD card into a bare `piz-programmer`: host health, port 80 guide/status, operator shutdown, UART console, `arduino-cli`, and `pi-flash`.
+The Pi is mandatory; e-paper and UPS are optional upgrades.
+Portal operator shutdown needs SPARE software, not a UPS.
+
+== 1. Flash slim 32-bit Raspberry Pi OS Lite (Trixie)
+
+Use Raspberry Pi Imager on your workstation:
+
+. *Device:* Raspberry Pi Zero.
+. *OS:* Raspberry Pi OS Lite (32-bit, Debian Trixie) — no desktop, no Java IDE.
+. *Customisation settings:*
+** Hostname: `piz-programmer`.
+** User: `sean` with password (required for UART serial console login).
+** Wi-Fi: SSID, password, and country code (`DE`).
+** SSH: enable public-key authentication and paste your workstation's `~/.ssh/id_*.pub`.
+. Write the card, insert into the Pi Zero W, supply USB power, and boot. No UPS is required.
+
+== 2. Preflight SSH and passwordless sudo
+
+Find the Pi IP on your router (or use `piz-programmer.local`) and verify access:
+
+[source,bash]
+----
+ssh sean@<PI-IP> 'uname -m; cat /etc/os-release | grep PRETTY_NAME; sudo -n true && echo SUDO_OK'
+----
+
+If passwordless sudo is not yet enabled on the fresh image, enable it once:
+
+[source,bash]
+----
+ssh -t sean@<PI-IP> 'echo "sean ALL=(ALL) NOPASSWD: ALL" | sudo tee /etc/sudoers.d/010_sean-nopasswd >/dev/null && sudo chmod 0440 /etc/sudoers.d/010_sean-nopasswd'
+----
+
+Ensure the prebuilt ARMv6 SPARE binary exists in canonical `../home/services/spare/` (rebuild only if missing):
+
+[source,bash]
+----
+ls -lh ../home/services/spare/pi-health/target/arm-unknown-linux-musleabihf/release/spare
+# If missing:
+# (cd ../home/services/spare && ./scripts/SPARE_build.sh)
+----
+
+== 3. Deploy `pi-programmer` (pass 1: OS packages + interfaces)
+
+Run the deploy script from this repo on your workstation.
+On a brand-new SD card, I2C, SPI, and UART may be off until the first reboot.
+`deploy.sh` enables them and installs the programmer and optional display packages.
+It refreshes host health without SPI, a HAT or a UPS, and installs SPARE operator shutdown using the `generic` profile with battery policy disabled:
+
+[source,bash]
+----
+./pi-programmer/deploy.sh sean@<PI-IP>
+----
+
+New installs default to `EPD_MODEL=none`; existing settings are preserved.
+Leave this value for a bare Pi. A configured but unavailable HAT reports a warning; host status still refreshes.
+
+If the output reports `REBOOT REQUIRED`, reboot the Pi so `/dev/i2c-1`, `/dev/spidev0.0`, and `/dev/serial0` activate:
+
+[source,bash]
+----
+ssh sean@<PI-IP> 'sudo reboot'
+----
+
+== 4. Add optional hardware incrementally
+
+Skip this section on a bare Pi.
+After interfaces activate, select the driver only when a HAT is fitted.
+Add a UPS separately and select its profile to enable battery protections:
+
+[source,bash]
+----
+./pi-programmer/deploy.sh --skip-spare --epd-model epd2in13_V2 sean@<PI-IP>
+./pi-programmer/deploy.sh --spare-profile ups-lite-auto sean@<PI-IP>
+----
+
+With no HAT, enter SPARE's operator token manually in the portal.
+Missing SPARE software is reported separately from missing hardware.
+Set `SPARE_DIR` to the canonical checkout and rerun deployment to add portal shutdown.
+SSH `sudo poweroff` and host health remain useful without that backend.
+
+== 5. Verify every capability
+
+[source,bash]
+----
+ssh sean@<PI-IP> '
+for u in wainlux-spare.service serial-getty@ttyS0.service pi-programmer-epd-status.timer; do
+  printf "%-38s enabled=%-10s active=%s\n" "$u" "$(systemctl is-enabled "$u" 2>/dev/null || true)" "$(systemctl is-active "$u" 2>/dev/null || true)"
+done
+echo "--- SPARE ---"
+curl -fsS http://127.0.0.1/api/capabilities; echo ""
+echo "--- PORT 80 PORTAL ---"
+curl -fsS -o /dev/null -w "GET / -> %{http_code}\n" http://127.0.0.1/
+curl -fsS -o /dev/null -w "GET /health -> %{http_code}\n" http://127.0.0.1/health
+curl -fsS http://127.0.0.1/api/power; echo ""
+curl -fsS http://127.0.0.1/api/host; echo ""
+echo "--- TOOLS ---"
+arduino-cli version
+arduino-cli core list
+esptool version | head -n 2
+avrdude -? 2>&1 | tail -n 1
+'
+----
+
+Expected results:
+
+* Portal `/` returns `200`, `/health` returns `204`, and `/api/host` returns fresh host data. With no HAT, `epd_model` is `null`.
+* The status timer is enabled/active. Its oneshot service is normally inactive between runs. UART starts once its interface exists.
+* With SPARE installed, `/api/capabilities` reports operator shutdown supported even if `/api/power` reports `available:false`. Missing telemetry is expected on a bare Pi.
+* Only with a UPS fitted and a UPS profile selected: `/api/power` reports battery telemetry and enabled `<30%` policy with `<=50%` warnings.
+* Only with a HAT fitted: hostname, status and control QR render. Its shutdown service is a oneshot, not a continuously running health requirement.
+
+== 6. Tune e-paper model and orientation (if screen is blank or garbled)
+
+If the fitted panel does not match the confirmed V2 driver `epd2in13_V2`, probe candidate drivers as listed in <<sec-pip-hardware,Pi Programmer Hardware>>, then persist the working `EPD_MODEL` (and optional `EPD_ROTATE=180`) in `/etc/default/pi-programmer` or re-run `./pi-programmer/deploy.sh --skip-spare --epd-model <MODEL> sean@<PI-IP>`. Bare Pi installs keep `EPD_MODEL=none`.
+
+== 7. Using the programmer
+
+=== Arduino (AVR)
+
+Plug the board into the Pi USB OTG port and flash directly on the Pi:
+
+[source,bash]
+----
+ssh sean@<PI-IP> 'arduino-cli board list'
+ssh sean@<PI-IP> 'arduino-cli compile --fqbn arduino:avr:uno ~/sketch && arduino-cli upload -p /dev/ttyACM0 --fqbn arduino:avr:uno ~/sketch'
+----
+
+=== ESP32 / ESP8266 (compile on workstation, flash via Pi `pi-flash`)
+
+Compile ESP32 firmware on your x86_64 workstation (e.g., `./projector-screen-controller/scripts/build.sh` inside the pinned `idf-rust` container), then flash via `./projector-screen-controller/scripts/flash-serial.sh sean@<PI-IP> /dev/ttyUSB0` or invoke `pi-flash` directly (see <<sec-pip-docker,Pi Programmer Containers>> for full `pi-flash` CLI usage).
+
+=== Out-of-band serial console
+
+Connect a USB cable to the UPS-Lite USB-UART port (or a 3.3 V USB-TTL adapter to header pins 8 TX, 10 RX, 6 GND) and open `115200 8N1`:
+
+[source,bash]
+----
+picocom -b 115200 /dev/ttyUSB0
+----

@@ -1,0 +1,40 @@
+@startuml
+title Runtime Architecture (Rust / ESP-IDF)
+footer (C)2026 Sean Donnellan
+skinparam BackgroundColor #fff/aaf
+skinparam Shadowing 1
+
+actor "Operator\n(Phone / Browser)" as User
+node "Optional MQTT / MQTTS\nBroker (1883 / 8883)" as Broker
+node "Pi Programmer\n(USB-TTL / pi-flash)" as Pi
+
+rectangle "ESP32_Relay_AC_X2 (screen-fw + screen-core)" {
+  [Locked Standalone Captive AP\n(motor-setup WPA2 + Wi-Fi Scan + UDP DNS)] as AP
+  [HTTP UI + REST + Swagger (/docs)\n(Constant-Time Basic Auth + Unauth /health)] as Web
+  [mDNS Responder (:5353)\n(projector-screen.local)] as MDNS
+  [NVS Config Store\n(Wi-Fi / MQTT / CA / Timers)] as NVS
+  [Optional Async MQTT/MQTTS\n(esp-mqtt + TLS + LWT + Auto-Resync)] as MQTT
+  [screen-core Motion FSM\n(Series Interlock + Timers)] as Motion
+  [A/B OTA + Rollback\n(POST /update + Bootloader)] as OTA
+  [UART0 Serial CLI (115200 8N1)\n+ Safe Self-Tests (/api/test/*)] as Diag
+  [RMT WS2812 + GPIO23 LED\n+ Optional I2C OLED] as Ind
+}
+
+card "Series Relays (4x WAGO 221-413)\n(R1 Power -> R2 Dir)" as Relays
+card "60KTYZ Motor +\nLimit Switches" as Motor
+
+User --> AP : Standalone control & setup\n(zero LAN Wi-Fi)
+User --> MDNS : Resolve projector-screen.local
+User --> Web : Control / Settings / /docs / /health
+User --> OTA : Authenticated A/B firmware update
+Pi ..> OTA : Initial 0x0 UART flash (mains off)
+Pi ..> Diag : Bench UART0 CLI
+Web --> NVS : Save Wi-Fi / MQTT / CA / Timers / Auth
+Web --> Motion : Commands
+Diag --> Motion : Commands & safe self-tests
+MQTT <--> Broker : Optional pub/sub (mqtt / mqtts)
+MQTT --> Motion : Commands
+Motion --> Relays : GPIO 16 / 17
+Relays --> Motor : 220VAC (Auto mode)
+Motion --> Ind : State changes
+@enduml

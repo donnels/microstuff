@@ -1,0 +1,92 @@
+[[ver-psc-01]]
+= 01 — Core Logic & Interlock Unit Tests
+ifndef::bookflag[]
+:toc: right
+:sectnums:
+:sectnumlevels: 4
+:toclevels: 4
+endif::bookflag[]
+
+*TOGAF Domain:* Application Architecture — pure-Rust `no_std` control core (`crates/screen-core`).
+Verifies relay interlock invariants, timing bounds, direction inversion, command parsing, constant-time auth, and RFC 6762 mDNS packet handling.
+
+== VER-CORE-01: Boot Defaults & Relay Settle [PASS]
+
+* *Architecture:* `MotionController` boot defaults & relay settle (`GPIO 16`/`17` model).
+* *REQ / ADR:* `REQ-SAFE-01`, `REQ-SAFE-02`, `REQ-SAFE-03`, `REQ-TEST-01`, `ADR-0020`, `ADR-0050`.
+* *Dependencies:* Host `cargo` via `./scripts/test.sh` (no hardware).
+* *Expected:* Boot outputs are `power=false, direction=false`. Motion holds `power=false` for `100 ms` while `direction` settles, then energizes `power`.
+* *Actual:* Passed (`boot_relays_are_low_and_idle`, `up_and_down_enforce_100ms_settle_before_power`, 0.00 s).
+* *Verdict:* `PASS`
+
+== VER-CORE-02: Direction Reversal Guard & Instant STOP [PASS]
+
+* *Architecture:* `MotionController` reversal dead-time guard & emergency stop.
+* *REQ / ADR:* `REQ-SAFE-04`, `REQ-SAFE-06`, `ADR-0020`.
+* *Dependencies:* Host `cargo` via `./scripts/test.sh`.
+* *Expected:* Mid-motion reversal cuts `power=false`, waits `1000 ms`, then settles `100 ms` before opposite motion. `STOP` cancels any state immediately and never restarts motion.
+* *Actual:* Passed (`reversal_enforces_1000ms_guard_then_100ms_settle`, `emergency_stop_cancels_any_state_immediately`).
+* *Verdict:* `PASS`
+
+== VER-CORE-03: Directional Caps, Jog Timer & Direction Latch [PASS]
+
+* *Architecture:* `TimingConfig` bounds clamping, directional auto-stop, and `invert_dir` power latch.
+* *REQ / ADR:* `REQ-SAFE-05`, `REQ-SAFE-08`, `REQ-HW-02`, `REQ-FUNC-02`, `ADR-0020`, `ADR-0040`.
+* *Dependencies:* Host `cargo` via `./scripts/test.sh`.
+* *Expected:* Out-of-range timings clamp (`5..120 s`, `100..5000 ms`). Motion stops at `up_max_s`, `down_max_s`, or `jog_ms`. Toggling `invert_dir` while energized keeps `direction` latched.
+* *Actual:* Passed (`directional_timeouts_and_jog_auto_stop`, `invert_direction_swaps_relay2_polarity`, `config_bounds_clamped_and_direction_never_flips_under_power`).
+* *Verdict:* `PASS`
+
+== VER-CORE-04: Command Parser, Constant-Time Auth & WPA2 AP Passphrase Validation [PASS]
+
+* *Architecture:* `Command::parse`, `constant_time_eq`, and `is_valid_ap_pass`.
+* *REQ / ADR:* `REQ-FUNC-01`, `REQ-SEC-01`, `REQ-SEC-02`, `ADR-0030`.
+* *Dependencies:* Host `cargo` via `./scripts/test.sh`.
+* *Expected:* Canonical commands and aliases parse case-insensitively; invalid strings return `None`. `constant_time_eq` rejects mismatched lengths or byte differences. `is_valid_ap_pass` enforces 8..63 printable ASCII bytes so the fallback AP never degrades to open.
+* *Actual:* Passed (`command_parser_handles_canonical_and_aliases`, `constant_time_eq_verifies_exact_and_mismatched_secrets`, `ap_pass_validation_enforces_wpa2_bounds`).
+* *Verdict:* `PASS`
+
+== VER-CORE-05: RFC 6762 mDNS Query Matcher & Packet Builder [PASS]
+
+* *Architecture:* `screen_core::mdns` (`no_std` query matcher & DNS-SD packet builder).
+* *REQ / ADR:* `REQ-FUNC-01`, `ADR-0030`.
+* *Dependencies:* Host `cargo` via `./scripts/test.sh`.
+* *Expected:* Matches `<host>.local` (`A`/`ANY`) and `_http._tcp.local` (`PTR`/`SRV`/`TXT`), respects QU unicast bit, ignores responses (`QR=1`), and builds valid `A` and 4-record DNS-SD packets.
+* *Actual:* Passed (`mdns_matches_host_and_http_service_queries_and_builds_valid_packets`).
+* *Verdict:* `PASS`
+
+== VER-CORE-06: Direct Reversal 100 ms Power-Off Hold (No Simultaneous Flip) [PASS]
+
+* *Architecture:* `MotionController` break-before-make reversal sequence & `SafetyHarness` tick observer (`crates/screen-core/src/lib.rs`).
+* *REQ / ADR:* `REQ-SAFE-03`, `REQ-SAFE-04`, `ADR-0020`.
+* *Dependencies:* Host `cargo` via `./scripts/test.sh` (tested for both `invert_dir = false` and `invert_dir = true`).
+* *Expected:* Direct mid-motion reversal drops only `power` at `t=500` while holding `direction` unchanged for `>= 100 ms` (`t=500..599`), relaxes `direction` at `t=600`, holds `power=false` until `t=1500` (`1000 ms` guard), latches new `direction` in `SettlingDir`, and energizes `power` at `t=1600`. Zero simultaneous output flips.
+* *Actual:* Passed (`direct_reversal_holds_direction_100ms_after_power_off_then_enforces_guard`, `stop_during_reversing_wait_within_100ms_preserves_direction_settle`, `stop_plus_same_direction_with_config_invert_still_respects_100ms_settle`).
+* *Verdict:* `PASS`
+
+== VER-CORE-07: `STOP` + Opposite Command Cannot Bypass 1 s Guard [PASS]
+
+* *Architecture:* `MotionController` `last_power_off_ms` + `last_motion_dir` memory across `Stopping` and `Idle`.
+* *REQ / ADR:* `REQ-SAFE-03`, `REQ-SAFE-04`, `REQ-SAFE-06`, `ADR-0020`.
+* *Dependencies:* Host `cargo` via `./scripts/test.sh`.
+* *Expected:* Issuing `STOP` and an opposite-direction command at the exact same timestamp (`t=500`)—or after entering `Idle` within `1000 ms` (`t=2300` after `t=2000` stop)—holds `direction` for `100 ms` after power-off and never re-energizes the opposite direction before `last_power_off_ms + 1100 ms`.
+* *Actual:* Passed (`stop_plus_opposite_command_same_tick_and_in_window_cannot_bypass_1s_guard`).
+* *Verdict:* `PASS`
+
+== VER-CORE-08: Hard Maximum Continuous Energized Time Ceiling [PASS]
+
+* *Architecture:* `MotionController` `energized_since_ms` ceiling (`up_max_s * 1000` / `down_max_s * 1000`, max `120 s`).
+* *REQ / ADR:* `REQ-SAFE-05`, `REQ-FUNC-02`, `ADR-0040`.
+* *Dependencies:* Host `cargo` via `./scripts/test.sh` (`up_max_s = 5`, `down_max_s = 5`, `jog_ms = 600`).
+* *Expected:* Repeated same-direction `UP` commands every `2000 ms` and repeated `JOG_DOWN` commands every `300 ms` never reset `energized_since_ms`; `power` drops `false` strictly at `5000 ms` continuous energized time (`TimeoutUp` / `TimeoutDown`).
+* *Actual:* Passed (`repeated_same_direction_commands_never_exceed_max_continuous_energized_time`; the current full core suite has 20 tests).
+* *Verdict:* `PASS`
+
+== VER-CORE-09: GPIO Error Latch and Confirmed Write Guard [PASS]
+
+* *Architecture:* `screen_core::relays::RelayGuard`, used by the firmware GPIO loop.
+* *REQ / ADR:* `REQ-SAFE-03`, `REQ-SAFE-07`, `ADR-0020`.
+* *Dependencies:* `./scripts/test.sh`; injected write callbacks, no hardware.
+* *Expected:* Separate Power OFF, Direction change and Power ON by the required settle times. Failed Power OFF, Direction or Power ON must not advance shadows. Every error latches motion inhibition; only Power OFF retries remain.
+* *Actual:* Four focused guard tests pass; full core suite is 20/20. GPIO failures are simulated, not injected into a physical board.
+* *Verdict:* `PASS`

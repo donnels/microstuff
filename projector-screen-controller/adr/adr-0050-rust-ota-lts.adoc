@@ -1,0 +1,51 @@
+[[adr-psc-0050]]
+= ADR-0050: Rust (`esp-idf-svc`), A/B OTA Rollback, MQTTS, and Pinned LTS Container
+ifndef::imagesdir[:imagesdir: ../images]
+
+*Status:* Accepted
+
+*Date:* 2026-12-12
+
+== Context
+
+The projector screen controller sits mounted near the ceiling next to a 3 m screen.
+Removing the enclosure to attach a 4-wire 3.3 V FTDI UART serial adapter after a bad update is costly.
+The firmware will be compiled, verified, deployed, and then left unattended for years before an operator returns to extend it.
+
+The system must therefore satisfy five non-negotiable engineering goals:
+
+. *No-ladder OTA safety:* A broken update must roll back automatically at the bootloader level without manual recovery.
+. *Encrypted MQTT (optional):* Support plaintext `mqtt://` and TLS `mqtts://` (port 8883 with custom homelab CA PEM stored in NVS) without blocking emergency `STOP` during TLS handshakes.
+. *Testability:* Verify relay interlock, direction inversion, reversal guard, travel caps, and jog timing automatically on the workstation without hardware.
+. *Rock-solid runtime:* Avoid dynamic `String` heap fragmentation, enable hardware task watchdog recovery, and enforce safety invariants at compile time.
+. *Multi-year LTS reproducibility:* Rebuild cleanly 3+ years later on any Linux workstation with Docker or Podman.
+
+Arduino C++ on ESP32 disables `CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE` in its prebuilt bootloader and uses synchronous TLS handshakes in `WiFiClientSecure`.
+MicroPython lacks A/B firmware rollback and hits RAM limits alongside TLS and HTTP.
+
+== Decision
+
+Implement the controller as a two-crate Rust workspace targeting ESP-IDF v5.3 (`esp-idf-svc` `std`):
+
+. *`crates/screen-core` (pure `no_std` Rust):* Owns the series-interlock `MotionController`, `TimingConfig` bounds, direction inversion latch, and command parser. Tested natively in < 2 seconds via `./scripts/test.sh` (`cargo test`).
+. *`crates/screen-fw` (`esp-idf-svc` binary):* Owns ESP32 GPIOs, NVS, Wi-Fi STA + boot/live Wi-Fi scan + standalone AP (`motor-setup`, AP+STA Mixed), HTTP server (UI, direct motion API, safe hardware self-tests, offline OpenAPI/Swagger `/docs`, unauthenticated `/health`), streaming Web OTA (`POST /update`), optional async `EspMqttClient` (`mqtt://` and `mqtts://`), `UART0` serial CLI (`115200 8N1`), RMT WS2812, and optional SSD1306 OLED.
+. *Hardware A/B OTA rollback:* Define explicit `ota_0` (1.92 MB) and `ota_1` (1.92 MB) slots in `partitions.csv` and set `CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y` in `sdkconfig.defaults`. Call `EspOta::mark_running_slot_valid()` only after relays, NVS, Wi-Fi/AP, and the HTTP server are running.
+. *Digest-pinned LTS build container and versioned release packages:* Pin `docker.io/espressif/idf-rust:esp32_1.95.0.0@sha256:1f90203f191cc94d7da1acf4da0e0e87aac128165115c1512f30668359f09dc6`, commit `Cargo.lock`, `sdkconfig.defaults`, and `partitions.csv`, build with `cargo build --release --locked` via `./scripts/build.sh`, and assemble provenance-linked versioned release bundles (`firmware.bin`, `firmware-merged.bin`, `Cargo.lock`, `sdkconfig.defaults`, `partitions.csv`, `manifest.json`, `SHA256SUMS`) via `./scripts/package-release.sh`.
+. *Honest air-gapped rebuild boundary:* A cold offline rebuild hits `embuild` / ESP-IDF's Python bootstrap (`idf_tools.py`), which queries external package indexes. Archiving only the base container image and a golden binary does *not* prove an air-gapped rebuild. True 3-year offline rebuildability requires archiving both the populated Cargo registry (`CARGO_CACHE_DIR`) and the populated ESP-IDF `.embuild` cache (`EMBUILD_CACHE_DIR`)—or baking them into an archived offline OCI builder image—and verifying the rebuild under `--network=none` (`VER-OTA-05`).
+
+image::adr-0050-rust-ota-lts.png[Rust workspace, A/B OTA rollback, and pinned LTS build]
+
+== Consequences
+
+=== Positive
+
+* Bootloader automatically rolls back to the last working firmware slot if an OTA image panics, hangs, or fails to bring up Wi-Fi/AP and HTTP.
+* `screen-core` safety invariants are verified by automated host unit tests on every change.
+* MQTTS TLS handshakes run asynchronously in ESP-IDF's `esp-mqtt` FreeRTOS task and never block emergency `STOP` or relay timing.
+* Rebuilding online in 3+ years uses `./scripts/build.sh` against the digest-pinned `idf-rust` image and committed `Cargo.lock`; versioned release bundles (`package-release.sh`) tie every binary to its commit, hardware revision, dependency hashes, and verification evidence. True air-gapped rebuilds require archiving the populated Cargo + `.embuild` caches (tracked in `VER-OTA-05`).
+* Aligns firmware language and practices with sibling Rust projects (`wainlux-pi`, `SPARE`, `microscope-rs`).
+
+=== Negative
+
+* Original ESP32 uses the Xtensa architecture, requiring Espressif's `idf-rust` compiler container rather than stock upstream `rustc`.
+* First-time container build downloads ESP-IDF v5.3.3 and Python tooling (~3–5 min) before local caching takes effect; cold `--network=none` rebuilds fail at ESP-IDF Python bootstrap until populated caches are archived (`VER-OTA-05`).
