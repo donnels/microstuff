@@ -23,6 +23,13 @@ The system must therefore satisfy five non-negotiable engineering goals:
 Arduino C++ on ESP32 disables `CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE` in its prebuilt bootloader and uses synchronous TLS handshakes in `WiFiClientSecure`.
 MicroPython lacks A/B firmware rollback and hits RAM limits alongside TLS and HTTP.
 
+== Options Considered
+
+* *Arduino C++ on ESP32* — rejected: the Arduino core ships a prebuilt bootloader without `CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE`, and `WiFiClientSecure` performs synchronous TLS handshakes that could block emergency `STOP` during negotiation — both directly contradict the no-ladder OTA and encrypted-MQTT goals above.
+* *MicroPython on ESP32* — rejected: no A/B firmware rollback and RAM limits once TLS and HTTP run alongside the motion loop; dynamic typing also works against the compile-time safety-invariant goal.
+* *ESP-IDF in C* — rejected: ESP-IDF itself is fine, but C forfeits the memory/type safety and the pure `no_std` core that makes the interlock invariants testable on the host (`REQ-TEST-01`).
+* *Rust on ESP-IDF (`esp-idf-svc`), two-crate split vs. single monolithic crate* — chosen: `screen-core` (pure `no_std`) keeps every safety invariant host-testable in seconds while `screen-fw` quarantines all Xtensa/ESP-IDF glue; a monolith would tie the safety logic to the toolchain and force hardware-in-loop testing for every change.
+
 == Decision
 
 Implement the controller as a two-crate Rust workspace targeting ESP-IDF v5.3 (`esp-idf-svc` `std`):
@@ -49,3 +56,15 @@ image::adr-0050-rust-ota-lts.png[Rust workspace, A/B OTA rollback, and pinned LT
 
 * Original ESP32 uses the Xtensa architecture, requiring Espressif's `idf-rust` compiler container rather than stock upstream `rustc`.
 * First-time container build downloads ESP-IDF v5.3.3 and Python tooling (~3–5 min) before local caching takes effect; cold `--network=none` rebuilds fail at ESP-IDF Python bootstrap until populated caches are archived (`VER-OTA-05`).
+
+== Traces
+
+[%header,cols="1,3"]
+|===
+| Aspect | Identifiers
+| Supports | `REQ-LTS-01`, `REQ-OTA-01`, `REQ-OTA-02`, `REQ-OTA-03`, `REQ-TEST-01`, `REQ-REL-01`, `REQ-FUNC-05`, `REQ-SEC-03`
+| Verified by | `VER-OTA-01`, `VER-OTA-02`, `VER-OTA-03`, `VER-OTA-04`, `VER-OTA-06`, `VER-MQTT-06`
+| Operating contract | OTA Boot Confirmation Gate and OTA Helper Success Gate (`contracts.adoc`)
+| Open verification | `VER-OTA-05` air-gapped (`--network=none`) rebuild — `SKIPPED` until the Cargo and `.embuild` caches are archived
+| Risk register | `RISK-06`, `RISK-09` (`risk-register.adoc`)
+|===

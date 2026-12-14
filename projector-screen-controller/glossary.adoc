@@ -1,0 +1,136 @@
+[[sec-psc-glossary]]
+= Glossary (Reference Material)
+
+ifndef::bookflag[]
+:toc: right
+:sectnums:
+:sectnumlevels: 4
+:toclevels: 4
+:imagesdir: images
+endif::bookflag[]
+
+[NOTE]
+====
+This page is *reference material*, not architecture.
+It exists so a reviewer or certifier unfamiliar with ESP-IDF, embedded Rust, MQTT, or German household electrics can read the requirements, ADRs, contracts, verification matrix, risk register, and evaluation without outside context.
+Every term below is used somewhere in this repository.
+====
+
+[%header,cols="1,2"]
+|===
+| Term | Meaning
+
+| 60KTYZ
+| The 220VAC 15 RPM synchronous gear motor that drives the 3 m projector screen; has separate Up and Down phase windings and internal lead-screw limit microswitches.
+
+| A/B OTA
+| Over-the-air firmware update into one of two flash slots (`ota_0`/`ota_1`): the new image boots from the inactive slot while the previous image stays recoverable.
+
+| ADR
+| Architecture Decision Record — a short, numbered document capturing context, options, decision, and consequences of one architecturally significant decision (this repo: `ADR-0010`-`ADR-0050`).
+
+| ATAM / mini-ATAM
+| Architecture Trade-off Analysis Method — scenario-based evaluation of how well architectural decisions serve quality attributes; "mini-ATAM" here denotes the compressed single-evaluator variant in `architecture-evaluation.adoc`.
+
+| Basic authentication
+| HTTP authentication where the client sends `user:password` Base64-encoded in a header; on this device it is compared in constant time, but travels in cleartext on port 80 (accepted posture, see `contracts.adoc`).
+
+| CA PEM / CA bundle
+| PEM-encoded certificate authority material. The household broker uses a custom homelab CA loaded from a PEM blob in NVS; alternatively the ESP-IDF public CA bundle can be used for MQTTS server verification.
+
+| Captive AP
+| A fallback Wi-Fi access point (`motor-setup`, `192.168.4.1`) that, once joined, redirects clients to the device's web UI via a UDP DNS intercept — here strictly WPA2-Personal locked, never open.
+
+| E-paper (EPD)
+| Electrophoretic display (Waveshare 2.13" HAT on the Pi programmer) that retains its image without power — used for status/QR rendering and the shutdown screen.
+
+| ESP32_Relay_AC_X2
+| The integrated carrier board (`303E32AC210`) with an ESP32-WROOM-32E module, onboard mains PSU, and two 220VAC-rated relays hardwired to `GPIO 16`/`GPIO 17`; the controller platform for this project.
+
+| ESP-IDF / esp-idf-svc
+| Espressif's IoT development framework (C SDK, here v5.3) and its Rust binding crate `esp-idf-svc`, which exposes NVS, Wi-Fi, HTTP server, OTA, and MQTT to Rust on the ESP32.
+
+| esptool / merged image
+| Espressif's flashing utility; `firmware-merged.bin` is a single image containing bootloader, partition table, and firmware, flashable at offset `0x0` in one step (used by `pi-flash` on the Pi programmer).
+
+| Ferrule (Aderendhülse)
+| A crimped metal sleeve on the end of a stranded wire so it can be clamped safely in a screw terminal; mandated for every stranded conductor entering this board's PCB terminals (but *not* inside WAGO 221 lever clamps).
+
+| Interlock (series relay)
+| The wiring scheme where Relay 1 (`K1`, Power) feeds the common of Relay 2 (`K2`, Direction), so both motor windings can never energize simultaneously even under a software fault.
+
+| Jog
+| A short pulse command (`jog_ms`, 100-5000 ms) that nudges the screen slightly without running to the end-stop.
+
+| K1 / K2
+| The two onboard relays: `K1` switches mains Power (ON/OFF), `K2` selects Direction (NC = Up, NO = Down).
+
+| LWT
+| MQTT Last Will and Testament — a message the broker publishes on the client's behalf (`<prefix>/availability` = `offline`) if the device disconnects ungracefully.
+
+| mDNS
+| Multicast DNS (RFC 6762) — lets the controller advertise `projector-screen.local` on the LAN; implemented here as a zero-dependency responder in `screen-core`.
+
+| MoSCoW
+| Requirement prioritization scheme: Must / Should / Could / Won't; this repository's requirement tables use MUST (and occasionally SHOULD) priorities.
+
+| MQTTS
+| MQTT over TLS (port 8883 here), with server verification via custom CA PEM and `CONFIG_ESP_TLS_INSECURE=n`.
+
+| NVS
+| Non-Volatile Storage — ESP-IDF's key/value flash store (namespace `screen`); persists Wi-Fi, credentials, MQTT settings, travel timings, and `invert_direction` across reboots and OTA updates.
+
+| OTA rollback gate
+| `CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE`: a new image boots in `PENDING_VERIFY` and is only marked valid (`mark_running_slot_valid()`) after Wi-Fi/AP and the HTTP server come up cleanly; otherwise the bootloader rolls back automatically.
+
+| ota_0 / ota_1
+| The two 1.92 MB OTA application slots defined in `partitions.csv` on the 4 MB flash.
+
+| PACE
+| Resilience tiering — Primary / Alternate / Contingency / Emergency control paths, each with a defined failure mode it covers (see the PACE table in the READMEs and `requirements.adoc`).
+
+| Panic hook
+| A Rust panic handler installed before hardware init that forces both relay GPIOs `LOW` before chaining the default crash behavior, so a panic de-energizes the motor.
+
+| partitions.csv
+| The ESP32 flash partition table (here: two OTA slots, NVS at `0x9000`, 24 KB).
+
+| REQ / VER ID scheme
+| `REQ-<CAT>-nn` identifies requirements (categories BIZ, STAND, LTS, OPS, OTA, TEST, REL, SAFE, HW, FUNC, SEC); `VER-<SUITE>-nn` identifies verification cases (CORE, STAND, WIFI, OTA, MQTT, HW). Every VER case cites its REQ/ADR trace.
+
+| RTO / RPO
+| Recovery Time Objective (how long recovery may take) and Recovery Point Objective (acceptable data loss). Here: `0 s` motion RTO via the manual bypass, `<= 15 min` smart-control RTO; RPO is irrelevant by design (settings live in NVS, no telemetry store).
+
+| Reversal guard
+| The `1000 ms` dead-time (plus `100 ms` settle, `>= 1100 ms` total power-off) enforced before energizing the opposite direction — even across a `STOP` plus opposite command in the same tick.
+
+| sdkconfig.defaults
+| The committed ESP-IDF configuration baseline (e.g. `CONFIG_SPIRAM=n`, task watchdog enabled, rollback enabled) from which the build config is generated.
+
+| Settle time
+| The `100 ms` hold after Power drops `LOW` before Direction may change (and after a Direction change before Power may rise) — the break-before-make constant of the interlock.
+
+| SSD1306
+| The optional 128x64 I2C OLED display (`0x3C` on `GPIO 21`/`22`); probed once at boot and cleanly skipped when absent.
+
+| SW1 / SW2
+| The physical 220VAC bypass toggles: maintained `SW1` (Auto/OFF/Man) and momentary `SW2` ((UP)-OFF-(DN)); they drive the motor directly with the ESP32 unpowered — the `0 s` RTO path.
+
+| TWDT
+| Task Watchdog Timer (ESP-IDF, here 10 s, panic): the control-loop task registers and resets it, so a hung task reboots the device instead of leaving relays energized.
+
+| UPS / SPARE
+| The optional battery backup HAT on the Pi programmer and the canonical cross-Pi service (`home/services/spare/`) that owns its fuel gauge and enforces graceful shutdown below 30% charge.
+
+| udev
+| Linux device-manager rules on the Pi programmer that trigger an e-paper status refresh on USB-serial hotplug events.
+
+| WAF
+| Wife/Family Acceptance Factor — the project's final acceptance criterion: the household watches a movie on the 3 m screen that goes up and down reliably across all PACE tiers.
+
+| WPA2-Personal
+| The Wi-Fi protected-access mode (8-63 character passphrase) enforced on the fallback AP; passphrase validation in `screen-core` guarantees the AP can never degrade to open.
+
+| WS2812
+| The addressable RGB status LED (`GPIO 18`, RMT-driven) behind the enclosure light pipe — the primary glanceable indicator; the onboard PCB LED mirrors every state when it is absent.
+|===

@@ -16,6 +16,13 @@ The operator needs two motion modes:
 . *Full travel (`UP` / `DOWN`):* Energize the motor long enough to reach the physical limit switch, then automatically de-energize the relay shortly after (`up_max_s` and `down_max_s`, measured per direction and configured in the Web UI).
 . *Fine positioning (`JOG UP` / `JOG DOWN`):* Pulse the motor for a short configurable duration (`jog_ms`) to adjust screen drop height slightly without running to the end-stop.
 
+== Options Considered
+
+* *Untimed travel (run until the operator stops)* — rejected: a stuck browser tab, MQTT client, or queue backlog could hold the motor energized indefinitely; `REQ-SAFE-05` requires a hard continuous energized ceiling.
+* *Wire the lead-screw limit switches back to the ESP32 for position feedback* — rejected: the limit switches cut 220VAC directly inside the motor housing; bringing mains-level feedback onto the low-voltage board adds isolation cost and wiring for no operator-visible benefit, and the manual bypass would still bypass the controller ("physical observability limit", `requirements.adoc`).
+* *Encoder, reed sensor, or current sensing for true position* — rejected: adds hardware, calibration, and failure modes for a feature (percentage position) that the household WAF criterion never asked for; deferred as a possible future revision per the ADR's negative consequence.
+* *Hybrid: directional time caps + hard energized-time ceiling + bounded jog + honest commanded states* — chosen: zero extra sensors, relays always return to `LOW`, and the controller never fabricates physical position (`REQ-SAFE-08`).
+
 == Decision
 
 . *Separate directional caps:* Store `up_max_s` and `down_max_s` independently in NVS (valid range `5..120 s`, default `35 s`) because lifting a heavy screen against gravity can take longer than lowering it.
@@ -35,3 +42,15 @@ The operator needs two motion modes:
 === Negative
 
 * Exact physical position percentage is not available without adding current sensing or external reed/limit sensors in a future revision.
+
+== Traces
+
+[%header,cols="1,3"]
+|===
+| Aspect | Identifiers
+| Supports | `REQ-SAFE-05`, `REQ-SAFE-08`, `REQ-FUNC-01`, `REQ-FUNC-02`, `REQ-OPS-01`
+| Verified by | `VER-CORE-03`, `VER-CORE-08`, `VER-MQTT-04`
+| Operating contract | "No physical position claim" acknowledgement semantics (`contracts.adoc`)
+| Open verification | `VER-HW-02` live motor bench run with `invert_direction` — `SKIPPED`, blocked on the 220VAC harness
+| Risk register | `RISK-03` (`risk-register.adoc`)
+|===

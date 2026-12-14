@@ -73,6 +73,12 @@ include::pi-programmer/README.adoc[leveloffset=+1]
 
 include::scripts/README.adoc[leveloffset=+1]
 
+== Architect's Portfolio
+
+A self-assessment of this repository as one project within a broader professional portfolio: role and scope, decisions owned, reflections, and an evidence index.
+
+include::PORTFOLIO.adoc[leveloffset=+1]
+
 [[sec-license]]
 == License
 

@@ -14,6 +14,13 @@ The earlier ESP8266 sketch had three defects: it hardcoded MQTT broker settings,
 
 At the same time, LAN exposure of a mains motor controller without authentication allows accidental or unauthorized actuation.
 
+== Options Considered
+
+* *Compile credentials into firmware, MQTT-only operation* — rejected: recreates the ESP8266 defect of hardcoded broker settings, fails `REQ-STAND-02` (must run fully without MQTT), and every Wi-Fi move would need a reflash near the ceiling.
+* *Vendor cloud service for provisioning and control (Tuya/eWeLink style)* — rejected: violates the strictly-cloudless requirement (`REQ-BIZ-01`); no vendor accounts, servers, or telemetry are acceptable for a household mains actuator.
+* *Open fallback AP for contingency recovery* — rejected: an open AP on a mains motor controller lets passers-by actuate the screen; `REQ-SEC-02` demands the AP never fails open.
+* *Locked WPA2 captive AP + authenticated Web UI/REST + optional MQTT/MQTTS* — chosen: provisioning and full control survive with zero LAN Wi-Fi, zero MQTT, and zero displays, while default-credential warnings and the accepted cleartext-LAN posture keep the security story explicit.
+
 == Decision
 
 . *NVS configuration store:* Persist all runtime configuration in ESP-IDF NVS (namespace `screen`): Wi-Fi SSID/password, locked fallback AP WPA2 passphrase (`ap_pass`, `ap_chg`), Web UI username/password, `auth_changed` flag, MQTT enabled/TLS/host/port/user/password/prefix/CA PEM, travel limits, jog duration, and `invert_direction`.
@@ -37,3 +44,15 @@ image::adr-0030-bootflow.png[Captive AP bootstrap and STA boot flow]
 
 * HTTP Basic authentication over LAN is cleartext (no TLS on port 80); explicitly accepted by the sole owner (Sean Donnellan) for this single-household private VLAN deployment in <<sec-psc-contracts,Operating Contracts>>. Fallback AP `motor-setup` is WPA2-Personal locked (never fails open).
 * MQTTS is supported via `mqtts://` (TLS 8883) with custom CA PEM or public CA bundle; client-certificate mTLS can be added in NVS if required later.
+
+== Traces
+
+[%header,cols="1,3"]
+|===
+| Aspect | Identifiers
+| Supports | `REQ-BIZ-01`, `REQ-STAND-01`, `REQ-STAND-02`, `REQ-OPS-01`, `REQ-FUNC-01`, `REQ-FUNC-05`, `REQ-FUNC-06`, `REQ-HW-05`, `REQ-SEC-01`, `REQ-SEC-02`, `REQ-SEC-04`
+| Verified by | `VER-STAND-01`, `VER-CORE-04`, `VER-WIFI-01`, `VER-WIFI-02`, `VER-WIFI-03`, `VER-WIFI-04`, `VER-WIFI-06`, `VER-MQTT-01`, `VER-MQTT-02`, `VER-MQTT-03`, `VER-MQTT-04`, `VER-MQTT-05`
+| Security posture | Cleartext LAN HTTP acceptance, fail-closed AP enforcement, and the WAN/guest-VLAN re-evaluation trigger (`contracts.adoc`, Explicit Security Posture and Risk Acceptance)
+| Open verification | `VER-HW-04` production credential rotation and enclosure QR label — `SKIPPED` until first production install
+| Risk register | `RISK-04`, `RISK-05`, `RISK-11` (`risk-register.adoc`)
+|===

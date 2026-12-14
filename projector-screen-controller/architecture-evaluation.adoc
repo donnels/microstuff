@@ -1,0 +1,130 @@
+[[sec-psc-arch-eval]]
+= Architecture Evaluation (mini-ATAM)
+
+ifndef::bookflag[]
+:toc: right
+:sectnums:
+:sectnumlevels: 4
+:toclevels: 4
+:imagesdir: images
+endif::bookflag[]
+
+The verification matrix (`VERIFICATION/`) tests that the implementation matches the architecture.
+This document goes one step further and asks whether the *architecture* — the decisions in `ADR-0010`-`ADR-0050` — actually addresses the quality attributes the household depends on.
+It follows a compressed, single-evaluator ATAM: a small utility/quality scenario set, a mapping of each scenario to the decisions that serve it, and an explicit trade-off analysis.
+It deliberately reuses scenarios for which the `VERIFICATION` matrix already holds measured data, so every response measure below is either observed (`PASS`) or honestly marked uncommissioned (`SKIPPED`).
+
+== Method
+
+* *Scenario-based evaluation* in the spirit of ATAM, scaled down: ten scenarios (five utility, five quality), each written in stimulus -> environment -> measurable-response form.
+* *Evidence rule:* a scenario's response measure must cite a `VER-*` case or an explicit operating contract; where no evidence exists, the scenario is marked `NOT COMMISSIONED` rather than assumed.
+* *Output:* a decision mapping, trade-off and sensitivity points, and findings (`R1`, `R2`, ...) with next steps feeding the <<sec-psc-risk-register,Risk Register>>.
+
+== Scenarios
+
+=== Utility scenarios (S1-S5)
+
+[%header,cols="1,4,3,2"]
+|===
+| ID | Scenario (stimulus -> environment -> response) | Response measure | Evidence
+
+| `S1`
+| The MQTT broker process is killed while the screen is idle; the household later issues a command under normal LAN operation.
+| Firmware detects offline in ~1 s, reconnects and re-subscribes within ~7 s, with *zero reboots*; the command executes cleanly.
+| `VER-MQTT-05` `PASS`
+
+| `S2`
+| The TLS (`:8883`) broker is killed mid-session and restarted; an encrypted command follows.
+| TLS session re-established in ~6 s with zero reboots; encrypted `jog_up`/`down`/`stop` verified against the custom CA PEM.
+| `VER-MQTT-06` `PASS`
+
+| `S3`
+| Mains power is lost mid-travel and restored (household outage or tripped breaker).
+| Both relays boot `LOW`; direction settles `>= 100 ms` before any energization; no reversal hazard; screen state honest (`IDLE`-family, never fabricated position).
+| `VER-CORE-01`, `VER-STAND-02` `PASS`; live mid-travel power cut not separately commissioned
+
+| `S4`
+| The LAN access point drops while the controller is in STA mode.
+| Non-blocking 2 s link monitor marks `wifi` false and lights the red LED within one monitor cycle; asynchronous reconnect retried every 10 s; control loop never blocks.
+| `VER-WIFI-05` `SKIPPED` — *NOT COMMISSIONED* (deliberate AP drop not yet executed live)
+
+| `S5`
+| Three years later, a replacement board arrives and the firmware must be rebuilt and flashed from archived artifacts.
+| Digest-pinned `idf-rust` container with committed `Cargo.lock` rebuilds with `--locked`; release tarball + `manifest.json` tie the binary to its commit; `flash-serial.sh` flashes `firmware-merged.bin` at `0x0`.
+| `VER-OTA-01`, `VER-OTA-02`, `VER-OTA-06` `PASS`; true air-gapped rebuild `VER-OTA-05` `SKIPPED` — *NOT COMMISSIONED*
+
+|===
+
+=== Quality scenarios (S6-S10)
+
+[%header,cols="1,4,3,2"]
+|===
+| ID | Scenario (stimulus -> environment -> response) | Response measure | Evidence
+
+| `S6` (security)
+| An unauthenticated HTTP client calls `/api/up`, `/docs`, or `/update` on the LAN; and a brute-force attempt feeds mismatched credentials.
+| `401` on all authenticated routes; only `/health` is open (read-only); credential comparison runs in constant time (no length- or content-dependent timing).
+| `VER-WIFI-03`, `VER-CORE-04` `PASS`
+
+| `S7` (safety)
+| A `STOP` and an opposite-direction command arrive at the exact same tick, or within the 1 s guard window.
+| Power drops immediately; direction held `>= 100 ms`; opposite direction never energized before `last_power_off_ms + 1100 ms`; zero simultaneous Power/Direction flips.
+| `VER-CORE-06`, `VER-CORE-07` `PASS`
+
+| `S8` (availability/recoverability)
+| A defective OTA image is uploaded and panics at boot.
+| Bootloader rejects the unconfirmed slot and rolls back automatically to the last working slot in ~5 s, without physical access.
+| `VER-OTA-04` `PASS` (live, deliberate panicking image)
+
+| `S9` (safety under abuse)
+| The same-direction command (`up` or `jog_up`) is repeated every few hundred milliseconds, indefinitely.
+| `energized_since_ms` never resets; power drops strictly at the directional cap (`up_max_s`, bounded by `TRAVEL_MAX_S = 120 s`).
+| `VER-CORE-03`, `VER-CORE-08` `PASS`
+
+| `S10` (modifiability/testability)
+| A new command source (new REST endpoint or MQTT alias) is added.
+| It enqueues into the shared FIFO without touching `crates/screen-core`; all interlock invariants re-verified by host `cargo test` in < 5 s, no hardware needed.
+| `REQ-TEST-01`; `VER-CORE-01`-`VER-CORE-09` suite (`./scripts/test.sh`)
+|===
+
+== Decision Mapping
+
+[%header,cols="1,3,2"]
+|===
+| Scenario | Decisions that address it | Where recorded
+| `S1`, `S2` | Reconnect re-subscription + retained state republish; async MQTT task so TLS never blocks `STOP` | <<adr-psc-0030,ADR-0030>>, <<adr-psc-0050,ADR-0050>>
+| `S3` | Boot defaults `LOW`; `100 ms` direction settle; commanded-state honesty | <<adr-psc-0020,ADR-0020>>, <<adr-psc-0040,ADR-0040>>
+| `S4` | Non-blocking 2 s link monitor, 10 s async reconnect; LED truthfulness | <<adr-psc-0030,ADR-0030>> (Wi-Fi recovery), `contracts.adoc`
+| `S5` | Two-crate split; digest-pinned container; versioned release packages; `pi-programmer` serial path | <<adr-psc-0010,ADR-0010>>, <<adr-psc-0050,ADR-0050>>
+| `S6` | Constant-time Basic Auth; unauthenticated `/health` only; fail-closed WPA2 AP | <<adr-psc-0030,ADR-0030>>, `contracts.adoc` posture
+| `S7` | Break-before-make state machine + duplicate GPIO write guard in firmware | <<adr-psc-0020,ADR-0020>>
+| `S8` | A/B slots + bootloader rollback gate (`mark_running_slot_valid` after boot health) | <<adr-psc-0050,ADR-0050>>
+| `S9` | `energized_since_ms` ceiling; bounded timer validation | <<adr-psc-0040,ADR-0040>>
+| `S10` | Pure `no_std` core + firmware shell; shared FIFO contract | <<adr-psc-0050,ADR-0050>>, `contracts.adoc`
+|===
+
+== Trade-off and Sensitivity Points
+
+* *AP-mode web access without an extra Basic Auth prompt* — usability (Contingency (C) recovery for the household) vs. security (anyone with the WPA2 passphrase has full control). Sensitivity: the acceptance collapses the moment the AP passphrase leaks; the enclosure QR label is the deliberate carrier of that risk. (`contracts.adoc` posture; `RISK-04`, `RISK-11`.)
+* *`100 ms` power-off / direction-settle delay* — safety (no simultaneous winding energization, no contact bounce through the interlock) vs. responsiveness (STOP-to-stop latency includes a `100 ms` tail). Sensitivity: shortening this constant shortens every guard but erodes the break-before-make property; it is enforced twice (core + firmware guard) precisely because it is the load-bearing constant. (`VER-CORE-01`, `VER-CORE-06`.)
+* *In-process single-threaded HTTP server* — simplicity and small footprint vs. request handling blocking the control path. The Wi-Fi RF scan originally blocked the server task; the async scan worker (`POST /api/wifi/scan` returning `202`) mitigates the worst case, at the cost of a poll-style API. (`VER-WIFI-04`; local audit ledger, finding on `wifi.scan`.)
+* *Timing-based travel with zero sensors* — cost/simplicity (no encoder, no mains-level feedback wiring) vs. position honesty (no `OPEN`/`CLOSED` or percentage ever reported). Sensitivity: any consumer that assumes percentage position from the MQTT state topic is unsupported by design; `REQ-SAFE-08` forbids fabricating it. (`ADR-0040`.)
+* *Two-crate split (`screen-core` / `screen-fw`)* — testability (safety invariants verified host-side in < 5 s without hardware) vs. build complexity (workspace, crate boundary discipline, Xtensa container only for the firmware crate). Sensitivity: any safety logic that leaks into `screen-fw` escapes the host test harness and silently re-couples the invariant to hardware. (`ADR-0050`, `REQ-TEST-01`.)
+
+== Findings and Next Steps
+
+[%header,cols="1,2,4,2"]
+|===
+| Finding | Severity | Statement | Next step
+| `R1` | High | The entire physical mains suite (`VER-HW-01`..`04`) is `SKIPPED`; PACE Contingency (C) and the interlock's *physical* behavior rest on design plus host tests only. | Commission the 220VAC harness per the dependency-ordered delivery plan (`contracts.adoc`) before calling the C tier proven; blocks `RISK-01`/`RISK-02` residual confirmation.
+| `R2` | Medium | Default credentials (`admin`/`motor-setup`) remain installed by intention until first production install; cleartext LAN HTTP accepted. | Execute `VER-HW-04` rotation and QR labelling at cutover; keep the re-evaluation trigger (WAN/guest VLAN) in force.
+| `R3` | Medium | Air-gapped rebuild (`VER-OTA-05`) and live AP-drop recovery (`VER-WIFI-05`) are uncommissioned; the 3-year LTS claim is currently proven only for online rebuilds. | Archive Cargo + `.embuild` caches (or bake an offline OCI builder image) and run the offline rebuild once; execute the deliberate AP-drop test on the bench.
+| `R4` | Low | Evaluation is single-evaluator and evidence-driven; scenarios were selected from an existing verification set, which biases coverage toward what was already measured. | Before any external review, add scenarios for the unmeasured corners (mid-travel power cut, relay contact failure, credential brute force over time).
+|===
+
+== Honest Scope Statement
+
+This evaluation was performed by a single evaluator — the system's author — which is exactly the bias ATAM is designed to remove: no independent review panel challenged the scenario selection, no facilitation with external stakeholders took place, and the quality-attribute utility tree was not prioritized by anyone but the owner.
+The scenario set deliberately leans on existing `VERIFICATION` evidence, so the evaluation is strongest precisely where the system was already measured and weakest for the `SKIPPED` corners (`S4`, `S5` air-gapped, and all of suite 06).
+It should therefore be read as a structured self-assessment that maps decisions to quality attributes and exposes trade-offs honestly — not as an independent architecture evaluation.
+A future review round with one external reviewer and the uncommissioned scenarios from finding `R4` would close the largest part of that gap.

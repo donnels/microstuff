@@ -1,0 +1,119 @@
+[[sec-psc-risk-register]]
+= Risk Register
+
+ifndef::bookflag[]
+:toc: right
+:sectnums:
+:sectnumlevels: 4
+:toclevels: 4
+:imagesdir: images
+endif::bookflag[]
+
+This register consolidates the technical, safety, security, and operational risks of the single-household projector screen controller and the companion `pi-programmer` platform into one auditable table.
+It formalizes the hazard thinking that already exists in the `CAUTION` blocks, the <<sec-psc-contracts,Operating Contracts>> security posture, and the ADR negative consequences — nothing here introduces new mitigations that are not already implemented or tracked in a verification case.
+Residual scores are the owner's deliberate judgement, recorded in the same explicit risk-acceptance style as the contracts: every residual risk below is *accepted by Sean Donnellan (Owner and sole approver)* for this single-household, private-VLAN deployment.
+
+== Method
+
+* *Likelihood (L):* `1` (rare) to `5` (almost certain), judged for this installation and usage pattern.
+* *Impact (I):* `1` (negligible) to `5` (catastrophic — personal injury, fire, or total loss of the served function).
+* *Score:* `L x I` on a 5x5 matrix. Bands: `1-4` Low, `5-9` Medium, `10-14` High, `15-25` Extreme.
+* *Residual:* the band that remains *after* the listed mitigations, together with the acceptance status. A residual of Medium or High is only acceptable because the exposure is one household, one operator, and — for the mains path — work performed strictly cold.
+* *Re-evaluation trigger:* any WAN exposure, untrusted guest VLAN placement, distribution outside this household, or a failed `VER-HW-01` continuity check revokes the affected acceptances and requires a new ADR (mirroring the trigger in the <<sec-psc-contracts,Operating Contracts>> security posture).
+
+== Register
+
+[%header,cols="1,3,1,1,1,4,2,2"]
+|===
+| ID | Risk | L | I | Score | Mitigation (existing) | Residual | Linked ADR / REQ / VER
+
+| `RISK-01`
+| Mains electric shock during installation or maintenance (220/230VAC harness, WAGO splices, enclosure work)
+| 1 | 5 | 5
+| Work strictly cold and unplugged; upstream-fused Schuko feed; enclosure fully closed before energizing; FTDI header never attached with mains connected; qualified electrician required for anyone else; cold continuity check specified (`VER-HW-01`)
+| *Medium* — accepted; `VER-HW-01` not yet executed, so the continuity check is still open
+| <<adr-psc-0020,ADR-0020>>, `REQ-SAFE-01`, `VER-HW-01`
+
+| `RISK-02`
+| Welded or stuck `K1` power relay leaves the motor circuit live and drives the screen while unattended
+| 2 | 4 | 8
+| Series interlock `K1` -> `K2` plus mechanical lead-screw limit switches as the final backstop; hard energized-time cap in `screen-core`; GPIO fault latch. Future hardware revision (recorded in the local audit ledger): wire the Up direction through the `NO` contact of `K1` so a welded `K1` fails *up* (cosmetic), not *down* (projector blocked)
+| *Medium* — accepted until the fail-up wiring revision and the live bench run
+| <<adr-psc-0020,ADR-0020>>, `REQ-SAFE-01`, `REQ-SAFE-07`, `VER-HW-01`, `VER-HW-02`
+
+| `RISK-03`
+| Uncontrolled motor run from a firmware fault (panic, hang, runaway timer, failed GPIO write)
+| 2 | 4 | 8
+| Panic hook forces both relay GPIOs `LOW` before the crash handler; task watchdog (TWDT, 10 s, panic); deterministic `screen-core` state machine with `TRAVEL_MAX_S = 120 s` hard energized cap; failed GPIO writes latch motion inhibition and retry Power OFF only; 20/20 host safety tests
+| *Low* — accepted; contact-level behavior still depends on `VER-HW-02`
+| <<adr-psc-0020,ADR-0020>>, <<adr-psc-0040,ADR-0040>>, `REQ-SAFE-03`, `REQ-SAFE-05`, `REQ-SAFE-07`, `VER-CORE-03`, `VER-CORE-08`, `VER-CORE-09`
+
+| `RISK-04`
+| Credential compromise over cleartext LAN HTTP (Basic auth on port 80, no CSRF protection, default `admin`/`motor-setup` credentials until production cutover)
+| 3 | 3 | 9
+| Explicitly accepted posture for the trusted private VLAN (`10.251.2.0/24`, no WAN forwarding); constant-time credential comparison; default-credential warning banner; `REQ-SEC-04` forbids secrets in git; rotation path via `/settings` and `VER-HW-04`; re-evaluation trigger on any WAN exposure
+| *Medium* — accepted (PoC device, single household); rotates at production cutover
+| <<adr-psc-0030,ADR-0030>>, `REQ-SEC-01`, `REQ-SEC-02`, `REQ-SEC-04`, `VER-WIFI-03`, `VER-HW-04`
+
+| `RISK-05`
+| Rogue or compromised MQTT publisher injecting motor commands on `<prefix>/command`
+| 2 | 4 | 8
+| Command validation (canonical tokens only, invalid payloads ignored and logged); optional MQTTS with custom CA PEM and `CONFIG_ESP_TLS_INSECURE=n`; broker-side ACLs owned by the household operator; all software-issued commands still pass the interlock and timing guards
+| *Medium* — accepted on the trusted VLAN; plaintext `:1883` is the residual exposure
+| <<adr-psc-0030,ADR-0030>>, `REQ-FUNC-05`, `REQ-SEC-03`, `VER-MQTT-04`, `VER-MQTT-06`
+
+| `RISK-06`
+| Malicious or defective OTA image brick or misbehave on the ceiling-mounted controller
+| 2 | 4 | 8
+| A/B slots with bootloader automatic rollback; `mark_running_slot_valid()` only after Wi-Fi/AP and HTTP server come up cleanly; authenticated `POST /update`; `flash-ota.sh` refuses success without a healthy other slot, confirmed boot, and matching ELF SHA-256. Residual gap: images are not cryptographically signed (no secure boot)
+| *Low* — accepted for a private build pipeline; signing is an enterprise gate, deliberately not adopted
+| <<adr-psc-0050,ADR-0050>>, `REQ-OTA-01`, `REQ-OTA-02`, `VER-OTA-03`, `VER-OTA-04`, `VER-OTA-07`
+
+| `RISK-07`
+| NVS corruption or loss on brownout wipes Wi-Fi, credentials, or travel timings
+| 2 | 2 | 4
+| ESP-IDF NVS wear-leveling; load falls back to defaults with a logged warning instead of crashing; settings are recoverable via the locked fallback AP or UART0 CLI within the `<= 15 min` smart-control RTO; `factory-reset` provides a known-clean baseline
+| *Low* — accepted; worst case is a bounded reconfiguration, never a safety event
+| <<adr-psc-0030,ADR-0030>>, `REQ-OPS-01`, `VER-WIFI-01`, `VER-MQTT-02`
+
+| `RISK-08`
+| Raspberry Pi SD-card corruption on the `pi-programmer` box (unbounded flash writes, power cuts)
+| 3 | 2 | 6
+| Minimal always-on services (Rust SPARE binary ~1 MiB RAM instead of a web daemon); read-only container rootfs for the portal; on-demand containerized flasher; full re-provision runbook (`setup.adoc`) and idempotent `deploy.sh`; bare-Pi mode keeps flashing and SSH shutdown alive without HAT or UPS
+| *Medium* — accepted; no automated image backup of the microSD exists
+| pi-programmer ADR-0010, `VER-OTA-02`, `setup.adoc`
+
+| `RISK-09`
+| Lone-operator key-person risk: one owner builds, approves, documents, and remembers everything
+| 3 | 3 | 9
+| 3+ year rebuildability by design: digest-pinned toolchain container, committed `Cargo.lock`, versioned release packages with `manifest.json`, a "3-Year Comeback Runbook", and this documentation set; operating contracts record *why* each acceptance was made
+| *Medium* — accepted as a personal-portfolio trade-off; enterprise gate (independent review) deliberately out of scope
+| <<adr-psc-0050,ADR-0050>>, `REQ-LTS-01`, `REQ-BIZ-01`, `VER-OTA-01`, `VER-OTA-06`
+
+| `RISK-10`
+| Silent hardware aging: e-paper wear, UPS electrolytic capacitors, relay contact erosion degrade behavior without an error
+| 3 | 2 | 6
+| Bare-Pi mode keeps the platform useful when the HAT or UPS dies (`available:false`, not a failed host); missing peripherals never gate health or shutdown; battery thresholds enforce graceful shutdown below `30%`; relay events are audible/visible; periodic bench re-test is part of the comeback runbook
+| *Medium* — accepted; no calendar-based preventive maintenance is scheduled
+| pi-programmer ADR-0010, <<adr-psc-0020,ADR-0020>>, `VER-STAND-05`
+
+| `RISK-11`
+| Physical tampering: unauthorized local actuation via the enclosure, bypass toggles, or the fallback AP
+| 2 | 3 | 6
+| Fallback AP strictly WPA2-Personal locked (never fails open); AP-mode web access gated by WPA2 association; enclosure side label carries the passphrase for household operators only; `SW1 = OFF` isolates the motor completely; threat model accepts physical-access attackers as household members
+| *Low* — accepted for a private household; a public or semi-public placement revokes this via the re-evaluation trigger
+| <<adr-psc-0030,ADR-0030>>, `REQ-SEC-02`, `VER-STAND-01`, `VER-CORE-04`
+|===
+
+== Status Summary
+
+[cols="1,2,5"]
+|===
+| Residual | Count | IDs
+| Low | 4 | `RISK-03`, `RISK-06`, `RISK-07`, `RISK-11`
+| Medium (accepted) | 7 | `RISK-01`, `RISK-02`, `RISK-04`, `RISK-05`, `RISK-08`, `RISK-09`, `RISK-10`
+| High / Extreme | 0 | — none remain above Medium after mitigation, *provided* the open `VER-HW-01`/`VER-HW-02` mains checks pass
+|===
+
+No risk above Medium is carried.
+The single most important open item is `VER-HW-01`/`VER-HW-02`: until the 220VAC harness is commissioned, the physical behavior of the interlock — and therefore the residual of `RISK-01` and `RISK-02` — rests on design and host tests alone.

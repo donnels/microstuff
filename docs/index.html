@@ -506,112 +506,163 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <li><a href="#_enterprise_readiness_gap_separate_scope">5.11.8. Enterprise Readiness Gap (Separate Scope)</a></li>
 </ul>
 </li>
-<li><a href="#sec-psc-adrs">5.12. Architecture Decision Records (<code>projector-screen-controller</code>)</a>
+<li><a href="#sec-psc-threat-model">5.12. Threat Model (STRIDE per Trust Boundary)</a>
 <ul class="sectlevel3">
-<li><a href="#adr-psc-0010">5.12.1. ADR-0010: ESP32_Relay_AC_X2 Platform and Optional Peripherals</a>
+<li><a href="#_scope_and_assumptions">5.12.1. Scope and Assumptions</a></li>
+<li><a href="#_assets_and_trust_boundaries">5.12.2. Assets and Trust Boundaries</a></li>
+<li><a href="#_attacker_personas">5.12.3. Attacker Personas</a></li>
+<li><a href="#_stride_per_trust_boundary">5.12.4. STRIDE per Trust Boundary</a></li>
+<li><a href="#_leading_threat_scenarios_owner_enumeration">5.12.5. Leading Threat Scenarios (Owner Enumeration)</a>
 <ul class="sectlevel4">
-<li><a href="#_context">5.12.1.1. Context</a></li>
-<li><a href="#_decision">5.12.1.2. Decision</a></li>
-<li><a href="#_consequences">5.12.1.3. Consequences</a></li>
+<li><a href="#_t1_setup_phase_fallback_ap">5.12.5.1. T1 — Setup-Phase Fallback AP</a></li>
+<li><a href="#_t2_cleartext_ui_transport_on_the_lan">5.12.5.2. T2 — Cleartext UI Transport on the LAN</a></li>
+<li><a href="#_t3_web_ui_credentials">5.12.5.3. T3 — Web UI Credentials</a></li>
+<li><a href="#_t4_swagger_openapi_attack_surface">5.12.5.4. T4 — Swagger / OpenAPI Attack Surface</a></li>
 </ul>
 </li>
-<li><a href="#adr-psc-0020">5.12.2. ADR-0020: Series Relay Hardware Interlock and Direction Inversion</a>
-<ul class="sectlevel4">
-<li><a href="#_context_2">5.12.2.1. Context</a></li>
-<li><a href="#_decision_2">5.12.2.2. Decision</a></li>
-<li><a href="#_consequences_2">5.12.2.3. Consequences</a></li>
+<li><a href="#_what_else_are_we_missing_threats_outside_the_owners_enumeration">5.12.6. What Else Are We Missing (Threats Outside the Owner&#8217;s Enumeration)</a></li>
+<li><a href="#_residual_risk_summary">5.12.7. Residual Risk Summary</a></li>
 </ul>
 </li>
-<li><a href="#adr-psc-0030">5.12.3. ADR-0030: Captive AP Bootstrap, Authenticated Web UI, and Optional MQTT</a>
-<ul class="sectlevel4">
-<li><a href="#_context_3">5.12.3.1. Context</a></li>
-<li><a href="#_decision_3">5.12.3.2. Decision</a></li>
-<li><a href="#_consequences_3">5.12.3.3. Consequences</a></li>
-</ul>
-</li>
-<li><a href="#adr-psc-0040">5.12.4. ADR-0040: Timed Travel Caps, Jog Control, and State Honesty</a>
-<ul class="sectlevel4">
-<li><a href="#_context_4">5.12.4.1. Context</a></li>
-<li><a href="#_decision_4">5.12.4.2. Decision</a></li>
-<li><a href="#_consequences_4">5.12.4.3. Consequences</a></li>
-</ul>
-</li>
-<li><a href="#adr-psc-0050">5.12.5. ADR-0050: Rust (<code>esp-idf-svc</code>), A/B OTA Rollback, MQTTS, and Pinned LTS Container</a>
-<ul class="sectlevel4">
-<li><a href="#_context_5">5.12.5.1. Context</a></li>
-<li><a href="#_decision_5">5.12.5.2. Decision</a></li>
-<li><a href="#_consequences_5">5.12.5.3. Consequences</a></li>
-</ul>
-</li>
-</ul>
-</li>
-<li><a href="#sec-psc-verification">5.13. Projector Screen Controller Verification Matrix</a>
+<li><a href="#sec-psc-adrs">5.13. Architecture Decision Records (<code>projector-screen-controller</code>)</a>
 <ul class="sectlevel3">
-<li><a href="#_verdict_taxonomy">5.13.1. Verdict Taxonomy</a></li>
-<li><a href="#_verification_summary">5.13.2. Verification Summary</a></li>
-<li><a href="#ver-psc-01">5.13.3. 01 — Core Logic &amp; Interlock Unit Tests</a>
+<li><a href="#adr-psc-0010">5.13.1. ADR-0010: ESP32_Relay_AC_X2 Platform and Optional Peripherals</a>
 <ul class="sectlevel4">
-<li><a href="#_ver_core_01_boot_defaults_relay_settle_pass">5.13.3.1. VER-CORE-01: Boot Defaults &amp; Relay Settle [PASS]</a></li>
-<li><a href="#_ver_core_02_direction_reversal_guard_instant_stop_pass">5.13.3.2. VER-CORE-02: Direction Reversal Guard &amp; Instant STOP [PASS]</a></li>
-<li><a href="#_ver_core_03_directional_caps_jog_timer_direction_latch_pass">5.13.3.3. VER-CORE-03: Directional Caps, Jog Timer &amp; Direction Latch [PASS]</a></li>
-<li><a href="#_ver_core_04_command_parser_constant_time_auth_wpa2_ap_passphrase_validation_pass">5.13.3.4. VER-CORE-04: Command Parser, Constant-Time Auth &amp; WPA2 AP Passphrase Validation [PASS]</a></li>
-<li><a href="#_ver_core_05_rfc_6762_mdns_query_matcher_packet_builder_pass">5.13.3.5. VER-CORE-05: RFC 6762 mDNS Query Matcher &amp; Packet Builder [PASS]</a></li>
-<li><a href="#_ver_core_06_direct_reversal_100_ms_power_off_hold_no_simultaneous_flip_pass">5.13.3.6. VER-CORE-06: Direct Reversal 100 ms Power-Off Hold (No Simultaneous Flip) [PASS]</a></li>
-<li><a href="#_ver_core_07_stop_opposite_command_cannot_bypass_1_s_guard_pass">5.13.3.7. VER-CORE-07: <code>STOP</code> + Opposite Command Cannot Bypass 1 s Guard [PASS]</a></li>
-<li><a href="#_ver_core_08_hard_maximum_continuous_energized_time_ceiling_pass">5.13.3.8. VER-CORE-08: Hard Maximum Continuous Energized Time Ceiling [PASS]</a></li>
-<li><a href="#_ver_core_09_gpio_error_latch_and_confirmed_write_guard_pass">5.13.3.9. VER-CORE-09: GPIO Error Latch and Confirmed Write Guard [PASS]</a></li>
+<li><a href="#_context">5.13.1.1. Context</a></li>
+<li><a href="#_options_considered">5.13.1.2. Options Considered</a></li>
+<li><a href="#_decision">5.13.1.3. Decision</a></li>
+<li><a href="#_consequences">5.13.1.4. Consequences</a></li>
+<li><a href="#_traces">5.13.1.5. Traces</a></li>
 </ul>
 </li>
-<li><a href="#ver-psc-02">5.13.4. 02 — Standalone Boot, Board Hardware &amp; Serial CLI</a>
+<li><a href="#adr-psc-0020">5.13.2. ADR-0020: Series Relay Hardware Interlock and Direction Inversion</a>
 <ul class="sectlevel4">
-<li><a href="#_ver_stand_01_locked_wpa2_standalone_ap_motor_setup_boot_wi_fi_scan_pass">5.13.4.1. VER-STAND-01: Locked WPA2 Standalone AP (<code>motor-setup</code>) &amp; Boot Wi-Fi Scan [PASS]</a></li>
-<li><a href="#_ver_stand_02_onboard_status_led_boot_relay_silence_pass">5.13.4.2. VER-STAND-02: Onboard Status LED &amp; Boot Relay Silence [PASS]</a></li>
-<li><a href="#_ver_stand_03_safe_hardware_self_test_api_apitest_pass">5.13.4.3. VER-STAND-03: Safe Hardware Self-Test API (<code>/api/test/*</code>) [PASS]</a></li>
-<li><a href="#_ver_stand_04_headless_optional_oled_probe_uart0_cli_pass">5.13.4.4. VER-STAND-04: Headless Optional OLED Probe &amp; UART0 CLI [PASS]</a></li>
-<li><a href="#_ver_stand_05_external_ws2812_attached_oled_visual_check_skipped">5.13.4.5. VER-STAND-05: External WS2812 &amp; Attached OLED Visual Check [SKIPPED]</a></li>
+<li><a href="#_context_2">5.13.2.1. Context</a></li>
+<li><a href="#_options_considered_2">5.13.2.2. Options Considered</a></li>
+<li><a href="#_decision_2">5.13.2.3. Decision</a></li>
+<li><a href="#_consequences_2">5.13.2.4. Consequences</a></li>
+<li><a href="#_traces_2">5.13.2.5. Traces</a></li>
 </ul>
 </li>
-<li><a href="#ver-psc-03">5.13.5. 03 — Wi-Fi STA, mDNS, Web API &amp; Security</a>
+<li><a href="#adr-psc-0030">5.13.3. ADR-0030: Captive AP Bootstrap, Authenticated Web UI, and Optional MQTT</a>
 <ul class="sectlevel4">
-<li><a href="#_ver_wifi_01_wi_fi_sta_connect_nvs_persistence_pass">5.13.5.1. VER-WIFI-01: Wi-Fi STA Connect &amp; NVS Persistence [PASS]</a></li>
-<li><a href="#_ver_wifi_02_rfc_6762_mdns_discovery_projector_screen_local_pass">5.13.5.2. VER-WIFI-02: RFC 6762 mDNS Discovery (<code>projector-screen.local</code>) [PASS]</a></li>
-<li><a href="#_ver_wifi_03_unauthenticated_health_constant_time_basic_auth_pass">5.13.5.3. VER-WIFI-03: Unauthenticated <code>/health</code> &amp; Constant-Time Basic Auth [PASS]</a></li>
-<li><a href="#_ver_wifi_04_direct_motion_rest_api_offline_swagger_docs_pass">5.13.5.4. VER-WIFI-04: Direct Motion REST API &amp; Offline Swagger (<code>/docs</code>) [PASS]</a></li>
-<li><a href="#_ver_wifi_05_wi_fi_sta_drop_detection_auto_reconnect_skipped">5.13.5.5. VER-WIFI-05: Wi-Fi STA Drop Detection &amp; Auto-Reconnect [SKIPPED]</a></li>
-<li><a href="#_ver_wifi_06_enqueue_acknowledgement_payloads_pass">5.13.5.6. VER-WIFI-06: Enqueue Acknowledgement Payloads [PASS]</a></li>
+<li><a href="#_context_3">5.13.3.1. Context</a></li>
+<li><a href="#_options_considered_3">5.13.3.2. Options Considered</a></li>
+<li><a href="#_decision_3">5.13.3.3. Decision</a></li>
+<li><a href="#_consequences_3">5.13.3.4. Consequences</a></li>
+<li><a href="#_traces_3">5.13.3.5. Traces</a></li>
 </ul>
 </li>
-<li><a href="#ver-psc-04">5.13.6. 04 — A/B OTA Rollback, Serial Flash &amp; Pinned LTS Build</a>
+<li><a href="#adr-psc-0040">5.13.4. ADR-0040: Timed Travel Caps, Jog Control, and State Honesty</a>
 <ul class="sectlevel4">
-<li><a href="#_ver_ota_01_digest_pinned_lts_container_build_locked_pass">5.13.6.1. VER-OTA-01: Digest-Pinned LTS Container Build (<code>--locked</code>) [PASS]</a></li>
-<li><a href="#_ver_ota_02_bare_metal_serial_flash_via_pi_programmer_pass">5.13.6.2. VER-OTA-02: Bare-Metal Serial Flash via <code>pi-programmer</code> [PASS]</a></li>
-<li><a href="#_ver_ota_03_bidirectional_streaming_ab_web_ota_rollback_gate_pass">5.13.6.3. VER-OTA-03: Bidirectional Streaming A/B Web OTA &amp; Rollback Gate [PASS]</a></li>
-<li><a href="#_ver_ota_04_bad_firmware_ota_automatic_bootloader_rollback_pass">5.13.6.4. VER-OTA-04: Bad Firmware OTA Automatic Bootloader Rollback [PASS]</a></li>
-<li><a href="#_ver_ota_05_air_gapped_networknone_offline_rebuild_skipped">5.13.6.5. VER-OTA-05: Air-Gapped (<code>--network=none</code>) Offline Rebuild [SKIPPED]</a></li>
-<li><a href="#_ver_ota_06_versioned_release_package_provenance_manifest_pass">5.13.6.6. VER-OTA-06: Versioned Release Package &amp; Provenance Manifest [PASS]</a></li>
-<li><a href="#_ver_ota_07_helper_rejects_false_success_pass">5.13.6.7. VER-OTA-07: Helper Rejects False Success [PASS]</a></li>
+<li><a href="#_context_4">5.13.4.1. Context</a></li>
+<li><a href="#_options_considered_4">5.13.4.2. Options Considered</a></li>
+<li><a href="#_decision_4">5.13.4.3. Decision</a></li>
+<li><a href="#_consequences_4">5.13.4.4. Consequences</a></li>
+<li><a href="#_traces_4">5.13.4.5. Traces</a></li>
 </ul>
 </li>
-<li><a href="#ver-psc-05">5.13.7. 05 — Optional MQTT, Encrypted MQTTS (TLS) &amp; Brownout Resilience</a>
+<li><a href="#adr-psc-0050">5.13.5. ADR-0050: Rust (<code>esp-idf-svc</code>), A/B OTA Rollback, MQTTS, and Pinned LTS Container</a>
 <ul class="sectlevel4">
-<li><a href="#_ver_mqtt_01_standalone_operation_with_mqtt_disabled_pass">5.13.7.1. VER-MQTT-01: Standalone Operation With MQTT Disabled [PASS]</a></li>
-<li><a href="#_ver_mqtt_02_mqtt_settings_save_clean_reboot_reload_pass">5.13.7.2. VER-MQTT-02: MQTT Settings Save &amp; Clean Reboot Reload [PASS]</a></li>
-<li><a href="#_ver_mqtt_03_plaintext_mqtt_1883_with_broker_started_after_config_pass">5.13.7.3. VER-MQTT-03: Plaintext MQTT (<code>:1883</code>) With Broker Started After Config [PASS]</a></li>
-<li><a href="#_ver_mqtt_04_plaintext_mqtt_command_execution_state_telemetry_pass">5.13.7.4. VER-MQTT-04: Plaintext MQTT Command Execution &amp; State Telemetry [PASS]</a></li>
-<li><a href="#_ver_mqtt_05_plaintext_mqtt_brownout_zero_reboot_auto_recovery_pass">5.13.7.5. VER-MQTT-05: Plaintext MQTT Brownout &amp; Zero-Reboot Auto-Recovery [PASS]</a></li>
-<li><a href="#_ver_mqtt_06_encrypted_mqtts_8883_custom_ca_pem_tls_brownout_pass">5.13.7.6. VER-MQTT-06: Encrypted MQTTS (<code>:8883</code> + Custom CA PEM) &amp; TLS Brownout [PASS]</a></li>
+<li><a href="#_context_5">5.13.5.1. Context</a></li>
+<li><a href="#_options_considered_5">5.13.5.2. Options Considered</a></li>
+<li><a href="#_decision_5">5.13.5.3. Decision</a></li>
+<li><a href="#_consequences_5">5.13.5.4. Consequences</a></li>
+<li><a href="#_traces_5">5.13.5.5. Traces</a></li>
 </ul>
 </li>
-<li><a href="#ver-psc-06">5.13.8. 06 — 220VAC Interlock Harness, Motor Bench &amp; Enclosure</a>
+</ul>
+</li>
+<li><a href="#sec-psc-verification">5.14. Projector Screen Controller Verification Matrix</a>
+<ul class="sectlevel3">
+<li><a href="#_verdict_taxonomy">5.14.1. Verdict Taxonomy</a></li>
+<li><a href="#_verification_summary">5.14.2. Verification Summary</a></li>
+<li><a href="#ver-psc-01">5.14.3. 01 — Core Logic &amp; Interlock Unit Tests</a>
 <ul class="sectlevel4">
-<li><a href="#_ver_hw_01_cold_220vac_interlock_manual_bypass_continuity_skipped">5.13.8.1. VER-HW-01: Cold 220VAC Interlock &amp; Manual Bypass Continuity [SKIPPED]</a></li>
-<li><a href="#_ver_hw_02_live_60ktyz_bench_motor_run_direction_inversion_skipped">5.13.8.2. VER-HW-02: Live 60KTYZ Bench Motor Run &amp; Direction Inversion [SKIPPED]</a></li>
-<li><a href="#_ver_hw_03_final_enclosure_keyhole_wall_mount_skipped">5.13.8.3. VER-HW-03: Final Enclosure Keyhole Wall Mount [SKIPPED]</a></li>
-<li><a href="#_ver_hw_04_production_credential_rotation_enclosure_qr_label_broker_cutover_skipped">5.13.8.4. VER-HW-04: Production Credential Rotation, Enclosure QR Label &amp; Broker Cutover [SKIPPED]</a></li>
+<li><a href="#_ver_core_01_boot_defaults_relay_settle_pass">5.14.3.1. VER-CORE-01: Boot Defaults &amp; Relay Settle [PASS]</a></li>
+<li><a href="#_ver_core_02_direction_reversal_guard_instant_stop_pass">5.14.3.2. VER-CORE-02: Direction Reversal Guard &amp; Instant STOP [PASS]</a></li>
+<li><a href="#_ver_core_03_directional_caps_jog_timer_direction_latch_pass">5.14.3.3. VER-CORE-03: Directional Caps, Jog Timer &amp; Direction Latch [PASS]</a></li>
+<li><a href="#_ver_core_04_command_parser_constant_time_auth_wpa2_ap_passphrase_validation_pass">5.14.3.4. VER-CORE-04: Command Parser, Constant-Time Auth &amp; WPA2 AP Passphrase Validation [PASS]</a></li>
+<li><a href="#_ver_core_05_rfc_6762_mdns_query_matcher_packet_builder_pass">5.14.3.5. VER-CORE-05: RFC 6762 mDNS Query Matcher &amp; Packet Builder [PASS]</a></li>
+<li><a href="#_ver_core_06_direct_reversal_100_ms_power_off_hold_no_simultaneous_flip_pass">5.14.3.6. VER-CORE-06: Direct Reversal 100 ms Power-Off Hold (No Simultaneous Flip) [PASS]</a></li>
+<li><a href="#_ver_core_07_stop_opposite_command_cannot_bypass_1_s_guard_pass">5.14.3.7. VER-CORE-07: <code>STOP</code> + Opposite Command Cannot Bypass 1 s Guard [PASS]</a></li>
+<li><a href="#_ver_core_08_hard_maximum_continuous_energized_time_ceiling_pass">5.14.3.8. VER-CORE-08: Hard Maximum Continuous Energized Time Ceiling [PASS]</a></li>
+<li><a href="#_ver_core_09_gpio_error_latch_and_confirmed_write_guard_pass">5.14.3.9. VER-CORE-09: GPIO Error Latch and Confirmed Write Guard [PASS]</a></li>
+</ul>
+</li>
+<li><a href="#ver-psc-02">5.14.4. 02 — Standalone Boot, Board Hardware &amp; Serial CLI</a>
+<ul class="sectlevel4">
+<li><a href="#_ver_stand_01_locked_wpa2_standalone_ap_motor_setup_boot_wi_fi_scan_pass">5.14.4.1. VER-STAND-01: Locked WPA2 Standalone AP (<code>motor-setup</code>) &amp; Boot Wi-Fi Scan [PASS]</a></li>
+<li><a href="#_ver_stand_02_onboard_status_led_boot_relay_silence_pass">5.14.4.2. VER-STAND-02: Onboard Status LED &amp; Boot Relay Silence [PASS]</a></li>
+<li><a href="#_ver_stand_03_safe_hardware_self_test_api_apitest_pass">5.14.4.3. VER-STAND-03: Safe Hardware Self-Test API (<code>/api/test/*</code>) [PASS]</a></li>
+<li><a href="#_ver_stand_04_headless_optional_oled_probe_uart0_cli_pass">5.14.4.4. VER-STAND-04: Headless Optional OLED Probe &amp; UART0 CLI [PASS]</a></li>
+<li><a href="#_ver_stand_05_external_ws2812_attached_oled_visual_check_skipped">5.14.4.5. VER-STAND-05: External WS2812 &amp; Attached OLED Visual Check [SKIPPED]</a></li>
+</ul>
+</li>
+<li><a href="#ver-psc-03">5.14.5. 03 — Wi-Fi STA, mDNS, Web API &amp; Security</a>
+<ul class="sectlevel4">
+<li><a href="#_ver_wifi_01_wi_fi_sta_connect_nvs_persistence_pass">5.14.5.1. VER-WIFI-01: Wi-Fi STA Connect &amp; NVS Persistence [PASS]</a></li>
+<li><a href="#_ver_wifi_02_rfc_6762_mdns_discovery_projector_screen_local_pass">5.14.5.2. VER-WIFI-02: RFC 6762 mDNS Discovery (<code>projector-screen.local</code>) [PASS]</a></li>
+<li><a href="#_ver_wifi_03_unauthenticated_health_constant_time_basic_auth_pass">5.14.5.3. VER-WIFI-03: Unauthenticated <code>/health</code> &amp; Constant-Time Basic Auth [PASS]</a></li>
+<li><a href="#_ver_wifi_04_direct_motion_rest_api_offline_swagger_docs_pass">5.14.5.4. VER-WIFI-04: Direct Motion REST API &amp; Offline Swagger (<code>/docs</code>) [PASS]</a></li>
+<li><a href="#_ver_wifi_05_wi_fi_sta_drop_detection_auto_reconnect_skipped">5.14.5.5. VER-WIFI-05: Wi-Fi STA Drop Detection &amp; Auto-Reconnect [SKIPPED]</a></li>
+<li><a href="#_ver_wifi_06_enqueue_acknowledgement_payloads_pass">5.14.5.6. VER-WIFI-06: Enqueue Acknowledgement Payloads [PASS]</a></li>
+</ul>
+</li>
+<li><a href="#ver-psc-04">5.14.6. 04 — A/B OTA Rollback, Serial Flash &amp; Pinned LTS Build</a>
+<ul class="sectlevel4">
+<li><a href="#_ver_ota_01_digest_pinned_lts_container_build_locked_pass">5.14.6.1. VER-OTA-01: Digest-Pinned LTS Container Build (<code>--locked</code>) [PASS]</a></li>
+<li><a href="#_ver_ota_02_bare_metal_serial_flash_via_pi_programmer_pass">5.14.6.2. VER-OTA-02: Bare-Metal Serial Flash via <code>pi-programmer</code> [PASS]</a></li>
+<li><a href="#_ver_ota_03_bidirectional_streaming_ab_web_ota_rollback_gate_pass">5.14.6.3. VER-OTA-03: Bidirectional Streaming A/B Web OTA &amp; Rollback Gate [PASS]</a></li>
+<li><a href="#_ver_ota_04_bad_firmware_ota_automatic_bootloader_rollback_pass">5.14.6.4. VER-OTA-04: Bad Firmware OTA Automatic Bootloader Rollback [PASS]</a></li>
+<li><a href="#_ver_ota_05_air_gapped_networknone_offline_rebuild_skipped">5.14.6.5. VER-OTA-05: Air-Gapped (<code>--network=none</code>) Offline Rebuild [SKIPPED]</a></li>
+<li><a href="#_ver_ota_06_versioned_release_package_provenance_manifest_pass">5.14.6.6. VER-OTA-06: Versioned Release Package &amp; Provenance Manifest [PASS]</a></li>
+<li><a href="#_ver_ota_07_helper_rejects_false_success_pass">5.14.6.7. VER-OTA-07: Helper Rejects False Success [PASS]</a></li>
+</ul>
+</li>
+<li><a href="#ver-psc-05">5.14.7. 05 — Optional MQTT, Encrypted MQTTS (TLS) &amp; Brownout Resilience</a>
+<ul class="sectlevel4">
+<li><a href="#_ver_mqtt_01_standalone_operation_with_mqtt_disabled_pass">5.14.7.1. VER-MQTT-01: Standalone Operation With MQTT Disabled [PASS]</a></li>
+<li><a href="#_ver_mqtt_02_mqtt_settings_save_clean_reboot_reload_pass">5.14.7.2. VER-MQTT-02: MQTT Settings Save &amp; Clean Reboot Reload [PASS]</a></li>
+<li><a href="#_ver_mqtt_03_plaintext_mqtt_1883_with_broker_started_after_config_pass">5.14.7.3. VER-MQTT-03: Plaintext MQTT (<code>:1883</code>) With Broker Started After Config [PASS]</a></li>
+<li><a href="#_ver_mqtt_04_plaintext_mqtt_command_execution_state_telemetry_pass">5.14.7.4. VER-MQTT-04: Plaintext MQTT Command Execution &amp; State Telemetry [PASS]</a></li>
+<li><a href="#_ver_mqtt_05_plaintext_mqtt_brownout_zero_reboot_auto_recovery_pass">5.14.7.5. VER-MQTT-05: Plaintext MQTT Brownout &amp; Zero-Reboot Auto-Recovery [PASS]</a></li>
+<li><a href="#_ver_mqtt_06_encrypted_mqtts_8883_custom_ca_pem_tls_brownout_pass">5.14.7.6. VER-MQTT-06: Encrypted MQTTS (<code>:8883</code> + Custom CA PEM) &amp; TLS Brownout [PASS]</a></li>
+</ul>
+</li>
+<li><a href="#ver-psc-06">5.14.8. 06 — 220VAC Interlock Harness, Motor Bench &amp; Enclosure</a>
+<ul class="sectlevel4">
+<li><a href="#_ver_hw_01_cold_220vac_interlock_manual_bypass_continuity_skipped">5.14.8.1. VER-HW-01: Cold 220VAC Interlock &amp; Manual Bypass Continuity [SKIPPED]</a></li>
+<li><a href="#_ver_hw_02_live_60ktyz_bench_motor_run_direction_inversion_skipped">5.14.8.2. VER-HW-02: Live 60KTYZ Bench Motor Run &amp; Direction Inversion [SKIPPED]</a></li>
+<li><a href="#_ver_hw_03_final_enclosure_keyhole_wall_mount_skipped">5.14.8.3. VER-HW-03: Final Enclosure Keyhole Wall Mount [SKIPPED]</a></li>
+<li><a href="#_ver_hw_04_production_credential_rotation_enclosure_qr_label_broker_cutover_skipped">5.14.8.4. VER-HW-04: Production Credential Rotation, Enclosure QR Label &amp; Broker Cutover [SKIPPED]</a></li>
 </ul>
 </li>
 </ul>
 </li>
+<li><a href="#sec-psc-risk-register">5.15. Risk Register</a>
+<ul class="sectlevel3">
+<li><a href="#_method">5.15.1. Method</a></li>
+<li><a href="#_register">5.15.2. Register</a></li>
+<li><a href="#_status_summary">5.15.3. Status Summary</a></li>
+</ul>
+</li>
+<li><a href="#sec-psc-arch-eval">5.16. Architecture Evaluation (mini-ATAM)</a>
+<ul class="sectlevel3">
+<li><a href="#_method_2">5.16.1. Method</a></li>
+<li><a href="#_scenarios">5.16.2. Scenarios</a>
+<ul class="sectlevel4">
+<li><a href="#_utility_scenarios_s1_s5">5.16.2.1. Utility scenarios (S1-S5)</a></li>
+<li><a href="#_quality_scenarios_s6_s10">5.16.2.2. Quality scenarios (S6-S10)</a></li>
+</ul>
+</li>
+<li><a href="#_decision_mapping">5.16.3. Decision Mapping</a></li>
+<li><a href="#_trade_off_and_sensitivity_points">5.16.4. Trade-off and Sensitivity Points</a></li>
+<li><a href="#_findings_and_next_steps">5.16.5. Findings and Next Steps</a></li>
+<li><a href="#_honest_scope_statement">5.16.6. Honest Scope Statement</a></li>
+</ul>
+</li>
+<li><a href="#sec-psc-glossary">5.17. Glossary (Reference Material)</a></li>
 </ul>
 </li>
 <li><a href="#sec-pip-root">6. Pi Programmer Platform</a>
@@ -671,7 +722,18 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <li><a href="#_usage">7.1. Usage</a></li>
 </ul>
 </li>
-<li><a href="#sec-license">8. License</a></li>
+<li><a href="#_architects_portfolio">8. Architect&#8217;s Portfolio</a></li>
+<li><a href="#_portfolio_self_assessment_projector_screen_controller">9. Portfolio Self-Assessment (Projector Screen Controller)</a>
+<ul class="sectlevel2">
+<li><a href="#_role_and_scope">9.1. Role and Scope</a></li>
+<li><a href="#_project_narrative">9.2. Project Narrative</a></li>
+<li><a href="#_reflections_and_lessons_learned">9.3. Reflections and Lessons Learned</a></li>
+<li><a href="#_decisions_owned">9.4. Decisions Owned</a></li>
+<li><a href="#_evidence_index">9.5. Evidence Index</a></li>
+<li><a href="#_what_i_would_do_differently">9.6. What I Would Do Differently</a></li>
+</ul>
+</li>
+<li><a href="#sec-license">10. License</a></li>
 </ul>
 </div>
 </div>
@@ -2428,7 +2490,440 @@ Do not remove the manual bypass to satisfy a software architecture diagram.</p>
 </div>
 </div>
 <div class="sect2">
-<h3 id="sec-psc-adrs">5.12. Architecture Decision Records (<code>projector-screen-controller</code>)</h3>
+<h3 id="sec-psc-threat-model">5.12. Threat Model (STRIDE per Trust Boundary)</h3>
+<div class="paragraph">
+<p>This document is a security-architecture record for the single-household <code>ESP32_Relay_AC_X2</code> deployment, derived from the December security audit of <code>screen-core</code>/<code>screen-fw</code> and the owner&#8217;s enumeration of four leading threat threads (T1–T4).
+It does not replace <a href="#sec-psc-requirements">Requirements</a> or <a href="#sec-psc-contracts">Operating Contracts</a>; it maps attacker capability to existing controls and names what remains open.
+Mains electrical safety is out of scope here — it is owned by <a href="#adr-psc-0020">ADR-0020</a>, the series-relay hardware interlock, and the physical bypass (<code>SW1</code>/<code>SW2</code>), which no software threat in this model can defeat.
+We do not re-litigate risks the owner has already accepted; the residual-risk summary references the contract acceptances as recorded.</p>
+</div>
+<div class="sect3">
+<h4 id="_scope_and_assumptions">5.12.1. Scope and Assumptions</h4>
+<div class="ulist">
+<ul>
+<li>
+<p><strong>In scope:</strong> <code>crates/screen-core</code> and <code>crates/screen-fw</code> (HTTP server, fallback AP, Wi-Fi STA, MQTT client, UART CLI, OTA A/B slots, NVS configuration), the <code>motor-setup</code> bootstrap radio, the enclosure, and the build/release supply chain (<code>scripts/toolchain.env</code>, <code>--locked</code> builds, release tarball, OTA image).</p>
+</li>
+<li>
+<p><strong>Deployment assumptions:</strong> trusted private household VLAN <code>10.251.2.0/24</code>, no WAN port forwarding; one owner (Sean Donnellan) who is also the sole approver of every acceptance below; enclosure mounted out of casual reach but not theft-proof; <code>SW1</code>/<code>SW2</code> manual bypass carries screen motion even with the ESP32 dead or compromised.</p>
+</li>
+<li>
+<p><strong>Method:</strong> each of the six boundaries below is walked through STRIDE (Spoofing, Tampering, Repudiation, Information disclosure, Denial of service, Elevation of privilege); every row carries the existing control, an explicit disposition (control in place / accepted / residual / accepted design property), and a pointer into the requirements, ADRs, verification records, or the audit. "Accepted design property" marks behavior we defend as intended, not a defect; "Residual" marks real exposure we intend to reduce; "Accepted" marks exposure the owner has chosen to keep.</p>
+</li>
+<li>
+<p><strong>Out of scope:</strong> the <code>pi-programmer</code> companion trust domain (portal shutdown QR token, sudoers grant) — a separate repository with its own acceptance record, cross-referenced only where a boundary meets it; enterprise multi-tenant readiness (see the Enterprise Readiness Gap in <a href="#sec-psc-contracts">Operating Contracts</a>); physical mains hazards.</p>
+</li>
+</ul>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_assets_and_trust_boundaries">5.12.2. Assets and Trust Boundaries</h4>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 14.2857%;">
+<col style="width: 42.8571%;">
+<col style="width: 42.8572%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Boundary</th>
+<th class="tableblock halign-left valign-top">Interfaces</th>
+<th class="tableblock halign-left valign-top">Assets at stake</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>B1 — LAN/HTTP</strong></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Port 80 in STA mode: <code>/health</code> (unauthenticated), <code>/api/*</code> control and settings, <code>/docs</code>/<code>/swagger</code>/<code>/openapi.json</code>, <code>/update</code> OTA upload; HTTP Basic auth (constant-time compare)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Motor command authority, Wi-Fi/MQTT credentials, firmware image integrity, network topology disclosure</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>B2 — Fallback AP radio</strong></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>motor-setup</code> WPA2-Personal AP on <code>192.168.4.1</code> (AP+STA mixed), captive-portal DNS, Web UI without a second Basic-auth prompt</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Bootstrap-path control: whoever associates can drive the motor and read/set every NVS setting</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>B3 — MQTT broker edge</strong></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>&lt;prefix&gt;/command</code>, <code>&lt;prefix&gt;/state</code>, <code>&lt;prefix&gt;/status</code>, <code>&lt;prefix&gt;/availability</code>; MQTTS <code>:8883</code> with CA PEM verification (<code>CONFIG_ESP_TLS_INSECURE=n</code>), username/password only</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Command injection into the same FIFO as HTTP; retained state integrity; broker credential confidentiality</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>B4 — UART</strong></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">UART0 CLI <code>115200 8N1</code> (bench/headless recovery): config read/write, <code>factory-reset</code>, motor commands</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Full configuration read/write; the recovery path of last resort; no authentication by design (physical access domain)</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>B5 — Physical/enclosure</strong></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Flash chip (esptool), eFuse/MAC identity, enclosure label, <code>IO0</code> button (tap = STOP, 5 s hold = Wi-Fi wipe)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">All NVS secrets (Wi-Fi, Web, MQTT, CA PEM); device identity; availability of the software control path</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>B6 — Supply chain</strong></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Pinned <code>idf-rust</code> container digest, committed <code>Cargo.lock</code>, <code>package-release.sh</code> tarball + <code>manifest.json</code>, OTA upload path</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Firmware provenance; a malicious image is a full-device compromise with 220 VAC relays attached</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="sect3">
+<h4 id="_attacker_personas">5.12.3. Attacker Personas</h4>
+<div class="ulist">
+<ul>
+<li>
+<p><strong>P1 — Radio-range stranger.</strong> Anyone within 2.4 GHz range of the house. No LAN credentials. Can observe probe/association traffic, run evil-twin or deauth attacks, and attempt association to <code>motor-setup</code> during or after bootstrap.</p>
+</li>
+<li>
+<p><strong>P2 — LAN guest / compromised household device.</strong> Any device on the household VLAN (guest phone, smart-TV malware). Holds an IP, can scan port 80, replay recorded requests, and attack the Web UI and its browser session.</p>
+</li>
+<li>
+<p><strong>P3 — Physical possessor.</strong> A person with the device in hand, however briefly: bench access, enclosure opened, USB/UART reachable. Includes the household operator (benign, uses the label) and a thief (hostile).</p>
+</li>
+<li>
+<p><strong>P4 — Compromised broker client.</strong> Any process holding valid homelab MQTT credentials (another household automation, a hijacked client). Can publish to <code>&lt;prefix&gt;/command</code> exactly as the legitimate integrations do.</p>
+</li>
+<li>
+<p><strong>Persona overlap note.</strong> These personas compound: a P1 evil twin that harvests the household Wi-Fi password upgrades into P2; a P2-stolen device becomes P3 when it reaches a bench; P4 is frequently just P2 with a broker credential harvested from another household appliance. The controls below therefore prefer designs that break the upgrade chain (per-device secrets, label verification) over designs that assume each persona arrives alone.</p>
+</li>
+</ul>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_stride_per_trust_boundary">5.12.4. STRIDE per Trust Boundary</h4>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 27.2727%;">
+<col style="width: 9.0909%;">
+<col style="width: 27.2727%;">
+<col style="width: 18.1818%;">
+<col style="width: 18.1819%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Threat</th>
+<th class="tableblock halign-left valign-top">STRIDE</th>
+<th class="tableblock halign-left valign-top">Existing control</th>
+<th class="tableblock halign-left valign-top">Disposition</th>
+<th class="tableblock halign-left valign-top">Reference</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Cleartext LAN HTTP allows credential capture and command replay on the wire</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">I / T</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Explicit owner acceptance for trusted VLAN; constant-time Basic auth compare prevents timing oracles</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>Accepted</strong></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Contracts: Explicit Security Posture #2; <code>REQ-SEC-01</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Unauthenticated <code>/health</code> discloses fault/OTA/slot state and <code>firmware_sha256</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">I</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Read-only, no control fields; deliberate liveness-probe design</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>Accepted</strong></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Contracts: Health vs Readiness</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">CSRF from a malicious same-LAN browser page driving <code>/api/up</code> (Basic auth is ambient)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">T</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">No CSRF token; Basic-auth browser prompts make drive-by POSTs plausible on the VLAN</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>Accepted, owner-enumerated</strong></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Residual risk table</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Online brute force of the Basic credential; no rate limit or lockout</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">S</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Constant-time compare only; trusted-VLAN assumption; warning banner until rotated (<code>REQ-SEC-02</code>)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>Accepted, owner-enumerated</strong></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>REQ-SEC-01/02</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">OTA upload abuse: authenticated on B1 but reachable unauthenticated-adjacent in AP mode (B2 omits Basic auth by contract), so AP association equals firmware-write capability</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">T</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">WPA2-locked AP, credential on label; A/B rollback bootloader reverts a crashing image</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>Accepted, owner-enumerated</strong></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Contracts: Recovery resets; <code>VER-OTA-02..04</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">AP passphrase is a shared default (<code>motor-setup</code> PoC constant) until production rotation</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">S</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Fail-closed WPA2 enforced (<code>8..63</code> in NVS, never open); rotation gate in delivery plan step 7</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>Accepted pending rotation</strong></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>REQ-STAND-01</code>, <code>REQ-SEC-02</code>; T1 below</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Captive-portal DNS (B2) answers every A query with <code>192.168.4.1</code>, so an associated client is steered to the device portal regardless of typed URL</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">S / I</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Deliberate usability behavior of <code>spawn_captive_dns</code>; scoped to AP-association clients</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>Accepted design property</strong></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">December audit (captive DNS)</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Evil-twin <code>motor-setup</code> during bootstrap harvests the Wi-Fi password the user types</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">S</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">None today (SSID/passphrase are owner-chosen, predictable)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>Residual</strong></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">T1 below</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">STA-mode deauth + evil-twin of the home SSID captures the household Wi-Fi passphrase on reconnect attempts</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">S</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">ESP-IDF station retries are stock behavior; no WPA3</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>Residual</strong></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Additional threats</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">MQTT: any broker client can publish motor commands; no client certificates; no nonce/freshness, so recorded <code>&lt;prefix&gt;/command</code> messages replay indefinitely</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">S / T</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">TLS server-auth to broker; payload validation; the motor state machine (reversal guard, 100 ms settle, energized-time cap) bounds physical effect of any command source</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>Accepted, owner-enumerated</strong></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>REQ-SEC-03</code>; <code>ADR-0040</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">MQTT credential theft (cleartext on B3 only if TLS disabled; NVS extraction on B5)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">I</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">MQTTS with CA PEM by default posture; NVS plaintext (no flash encryption)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>Residual</strong></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Additional threats (NVS)</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">UART CLI grants config read/write and <code>factory-reset</code> with no authentication</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">E / S</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Physical-access-by-design; enclosure screws are the control</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>Accepted design property</strong></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Contracts: Recovery resets</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">NVS physical extraction via esptool yields Wi-Fi password, Web/MQTT credentials, CA PEM</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">I</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">No <code>CONFIG_ESP_FLASH_ENCRYPTION</code>, no readout protection</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>Residual, hardening option</strong></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Additional threats (NVS)</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>IO0</code> 5 s hold wipes Wi-Fi and re-opens the bootstrap AP — availability attack by any passer-by with 5 seconds</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">D</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">None (deliberate recovery feature)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>Accepted, owner-enumerated</strong></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Contracts: Recovery resets</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Enclosure label possession equals credential possession (AP key, and Web password under T3)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">I</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Label is the sanctioned recovery medium; loss procedure = rotate from Settings or UART</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>Accepted design property</strong></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Contracts: Credential ownership; T3 below</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Repudiation: no per-source audit log ties a motor command to HTTP/MQTT/UART origin</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">R</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>last_event</code> records the latest command only; syslog-free appliance by design</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>Accepted</strong></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Contracts: Command Priority (single FIFO)</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">mDNS responder discloses <code>projector-screen.local</code> + <code>_http._tcp</code> and the device IP to the LAN</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">I</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">LAN-only scope; no serial-number or credential fields in TXT</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>Accepted</strong></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>VER-WIFI</code> mDNS tests</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Swagger/OpenAPI surface exposes the full API map to any credential holder</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">I</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>/docs</code>, <code>/swagger</code>, <code>/openapi.json</code> already require Basic auth (<code>REQ-SEC-01</code>)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>Residual, toggle proposed</strong></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">T4 below</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Supply chain: tampered toolchain, dependency, or release artifact</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">T</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Digest-pinned <code>idf-rust</code> image, <code>--locked</code> builds, <code>manifest.json</code> in release tarball</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>Control in place</strong></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Contracts: Supported Hardware table; <code>VER-OTA-05</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Panic/wedge of the control loop leaving relays energized</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">D / T</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Panic hook forces GPIO 16/17 LOW before any hardware init; task watchdog (10 s, panic-on-expiry) on the control loop; GPIO-error fault latch</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>Control in place (audit S1/S2)</strong></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">December audit; <code>ADR-0020</code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="sect3">
+<h4 id="_leading_threat_scenarios_owner_enumeration">5.12.5. Leading Threat Scenarios (Owner Enumeration)</h4>
+<div class="sect4">
+<h5 id="_t1_setup_phase_fallback_ap">5.12.5.1. T1 — Setup-Phase Fallback AP</h5>
+<div class="paragraph">
+<p><strong>Scenario.</strong> During bootstrap the device serves <code>motor-setup</code> (WPA2, currently a shared constant on the PoC unit). A radio-range stranger (P1) who guesses or previously recorded the default passphrase associates and holds the same authority as the household operator in AP mode, where HTTP Basic auth is deliberately omitted for Contingency-tier usability.</p>
+</div>
+<div class="paragraph">
+<p><strong>Accepted design property (not a vulnerability).</strong> Physical access grants access. An operator holding the enclosure label can recover the screen while passers-by cannot associate. We accept that whoever can read the label can use the device; the enclosure, not cryptography, is the boundary of trust at this tier.</p>
+</div>
+<div class="paragraph">
+<p><strong>Recommended controls — NOT YET IMPLEMENTED.</strong></p>
+</div>
+<div class="olist arabic">
+<ol class="arabic">
+<li>
+<p><strong>Serial-derived setup credentials.</strong> Derive both the AP passphrase and the Web UI credential from the device serial number (eFuse/MAC as the entropy source) at factory-reset/bootstrap time, and print them on the enclosure label with the Wi-Fi QR. This replaces the shared <code>motor-setup</code> passphrase constant with a per-device value an attacker cannot know without reading the label (or the efuse via B5). Derivation must be deterministic per device (same value restored by every factory reset, so the label never stales) and never shared across boards — one label per enclosure, printed at cutover and verified against <code>VER-HW-04</code>.</p>
+</li>
+<li>
+<p><strong>Factory-reset contract extension.</strong> The <code>IO0</code> 5 s hold (today: Wi-Fi wipe only) and the UART <code>factory-reset</code> must restore <strong>serial-derived defaults</strong>, never a shared constant. This makes "factory fresh" and "factory secure" the same operation.</p>
+</li>
+<li>
+<p><strong>Label allows verification.</strong> Because the genuine AP&#8217;s passphrase is printed on the enclosure, the operator can verify they joined the real device before typing anything secret into it.</p>
+</li>
+</ol>
+</div>
+<div class="paragraph">
+<p><strong>Residual risks, explicitly retained.</strong></p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p><strong>Partial identity broadcast.</strong> The device has no BLE, but the AP SSID and station probe behavior leak a serial-adjacent identity to any listener; a serial-derived SSID-adjacent value is guessable from an observed probe burst if the derivation is deterministic. Mitigation: keep the SSID fixed (<code>motor-setup</code>) and put entropy only in the passphrase, accepting that the device is identifiable but not joinable.</p>
+</li>
+<li>
+<p><strong>Evil-twin phishing.</strong> A P1 attacker can spoof <code>motor-setup</code> during setup and phish the household Wi-Fi password the user types into the captive form. The serial-derived passphrase is the primary mitigation: the evil twin cannot match the printed passphrase, so the join fails visibly and the label-versus-antenna check exposes the spoof. Residual: a user who ignores the failure and re-enters the household Wi-Fi password into the impostor portal still loses that password; the setup form should warn to compare the entered AP key against the label first.</p>
+</li>
+</ul>
+</div>
+</div>
+<div class="sect4">
+<h5 id="_t2_cleartext_ui_transport_on_the_lan">5.12.5.2. T2 — Cleartext UI Transport on the LAN</h5>
+<div class="paragraph">
+<p><strong>Scenario.</strong> P2 on the VLAN passively captures Basic-auth credentials or actively replays recorded control requests against port 80. The owner asks: "HTTPS would solve that?"</p>
+</div>
+<div class="paragraph">
+<p><strong>Honest answer.</strong> Yes — for passive capture and active on-path manipulation on the wire, TLS removes both. It does <strong>not</strong> address CSRF (a malicious same-LAN browser page the operator visits attacks the session from inside the browser; TLS is irrelevant there, and it stays accepted risk material below), and it does not help the AP/offline tier, where no CA validation experience exists at all.</p>
+</div>
+<div class="paragraph">
+<p><strong>Trade-offs we document rather than dismiss.</strong></p>
+</div>
+<div class="olist arabic">
+<ol class="arabic">
+<li>
+<p><strong>Homelab-CA HTTPS (recommended option).</strong> The project already carries custom-CA machinery for MQTTS (<code>REQ-SEC-03</code>: CA PEM in NVS, verified, insecure-skip disabled). Extending it to serve HTTPS with a per-device certificate issued from the same homelab CA is incremental firmware work. Cost: browsers warn on every untrusted-device visit unless the homelab CA is installed on each family phone/laptop — an owner-managed provisioning step. Benefit: MQTTS and HTTPS share one trust anchor and one rotation story.</p>
+</li>
+<li>
+<p><strong>Self-signed per-device certificates (rejected).</strong> Every visit becomes a click-through warning. We judge this worse than HTTP for this household: it trains operators to click through TLS errors, degrading their judgment on every other device they own.</p>
+</li>
+<li>
+<p><strong>Reverse-proxy TLS on the broker host (out of scope).</strong> Terminating TLS on the homelab box preserves appliance simplicity but splits the trust boundary across two devices and adds a proxy dependency to the Contingency tier. Not adopted for an appliance whose contract is to run standalone.</p>
+</li>
+</ol>
+</div>
+<div class="paragraph">
+<p><strong>Recommendation.</strong> Keep HTTP on the AP/offline tier (B2) — the WPA2 association plus label-verified passphrase is the transport control there. Optionally enable HTTPS in STA mode only, reusing the existing custom-CA machinery per (a). Basic auth over TLS behaves unchanged (the <code>Authorization</code> header is protected by the channel); under the current acceptance it is the cleartext header that defines the exposure. HTTPS, when adopted, must be recorded as a <code>1.x</code> additive change to the API compatibility contract.</p>
+</div>
+</div>
+<div class="sect4">
+<h5 id="_t3_web_ui_credentials">5.12.5.3. T3 — Web UI Credentials</h5>
+<div class="paragraph">
+<p><strong>Scenario.</strong> Same persona and path as T1/T2, targeting the <code>admin:start</code> PoC credential class: a shared, guessable default that survives until someone rotates it.</p>
+</div>
+<div class="paragraph">
+<p><strong>Recommended controls — NOT YET IMPLEMENTED.</strong></p>
+</div>
+<div class="olist arabic">
+<ol class="arabic">
+<li>
+<p><strong>Serial-seeded random Web UI password</strong>, generated with the same derivation as T1, printed on the same enclosure label, restored by factory reset. The label then carries the complete minimal recovery set: AP SSID/passphrase and Web user/password.</p>
+</li>
+<li>
+<p><strong>Rotation path.</strong> The Settings page already supports credential rotation and the firmware shows a warning banner while a default password is unrotated (<code>REQ-SEC-02</code>). Rotation overrides the label: once rotated, the label value is dead and the personal password manager is authoritative, matching the credential-ownership rule in <a href="#sec-psc-contracts">Operating Contracts</a>. We should print the <strong>initial</strong> value in a subdued "initial — rotated on &lt;date&gt;?" annotation style so an old label can never silently re-authorize.</p>
+</li>
+</ol>
+</div>
+</div>
+<div class="sect4">
+<h5 id="_t4_swagger_openapi_attack_surface">5.12.5.4. T4 — Swagger / OpenAPI Attack Surface</h5>
+<div class="paragraph">
+<p><strong>Scenario.</strong> P2 enumerates the full API surface from <code>/docs</code>, <code>/swagger</code>, and <code>/openapi.json</code> to plan targeted abuse.</p>
+</div>
+<div class="paragraph">
+<p><strong>Current fact (honest correction).</strong> These routes are <strong>not</strong> unauthenticated today: <code>REQ-SEC-01</code> requires and the firmware enforces constant-time Basic auth on <code>/docs</code>, <code>/swagger</code>, and <code>/openapi.json</code>. The real residual is <strong>information disclosure to any credential holder</strong> — household members and guests — and the offline OpenAPI bundle removes even the trivial obstacle of guessing paths.</p>
+</div>
+<div class="paragraph">
+<p><strong>Recommended control — NOT YET IMPLEMENTED.</strong> A build/config flag that serves Swagger only when enabled: default <strong>ON</strong> for dev/bench builds, <strong>OFF</strong> recommended in the operating contract for the wall-mounted production unit. The spec remains available offline in the release tarball (<code>openapi.rs</code> is compiled in), so disabling the endpoint costs only interactive convenience. Record the flag in the API compatibility contract as an additive, owner-toggleable surface.</p>
+</div>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_what_else_are_we_missing_threats_outside_the_owners_enumeration">5.12.6. What Else Are We Missing (Threats Outside the Owner&#8217;s Enumeration)</h4>
+<div class="ulist">
+<ul>
+<li>
+<p><strong>OTA firmware upload abuse (B1/B6).</strong> <code>/update</code> is Basic-authenticated, but in AP mode the UI omits Basic auth by contract, so AP association equals firmware-write capability — accepted risk, owner-enumerated. A malicious uploaded image is a full device compromise: it holds the relays, the stored credentials, and the LAN presence. Partial mitigations that already exist: the A/B rollback bootloader reverts an image that panics or hangs before the boot-confirmation gate (<code>VER-OTA-02..04</code>), and <code>flash-ota.sh</code> identity checks bind upgrades to the running slot. Residual: rollback proves the image <strong>boots</strong>, not that it is <strong>ours</strong>; image signing is the unimplemented hardening step.</p>
+</li>
+<li>
+<p><strong>MQTT as an untrusted command source (B3).</strong> Any client with broker credentials can publish <code>&lt;prefix&gt;/command</code>; there is no client-certificate authentication and no nonce or freshness binding, so a recorded command replays forever. The real control is the motor state machine — reversal guard, 100 ms power-off settle, energized-time cap — which bounds what any command, replayed or fresh, can do physically. That is why the safety contract, not the transport, is the trust anchor for B3.</p>
+</li>
+<li>
+<p><strong>UART0 CLI (B4).</strong> Physical access inroad: reads and writes the full configuration over serial with no authentication, including <code>factory-reset</code>. Accepted as the recovery path of last resort; the enclosure is the access control.</p>
+</li>
+<li>
+<p><strong>NVS extraction via esptool (B5).</strong> No flash encryption and no readout protection: a captured device surrenders the Wi-Fi password, Web and MQTT credentials, and the homelab CA PEM. Hardening option: <code>CONFIG_ESP_FLASH_ENCRYPTION</code> (flash encryption + eFuse-protected key), with the honest trade-off that an efuse misstep or lost key permanently bricks the board — a poor fit for a hobby appliance with no cold spare, hence documented as an option, not adopted.</p>
+</li>
+<li>
+<p><strong>Evil-twin and deauth against STA mode (P1).</strong> The device will follow its SSID anywhere; a deauth-plus-evil-twin of the home SSID can harvest household Wi-Fi credentials on reconnect. Not mitigable in firmware beyond user discipline; the serial-derivation design in T1 does not help here because the household SSID is not device-derived.</p>
+</li>
+<li>
+<p><strong>mDNS information disclosure.</strong> <code>projector-screen.local</code> and <code>_http._tcp</code> announce the device and its IP to the whole LAN segment. Accepted for the household VLAN; would need disabling in any future guest-VLAN placement (the contract&#8217;s re-evaluation trigger).</p>
+</li>
+<li>
+<p><strong><code>IO0</code> availability attack.</strong> Any passer-by with 5 seconds of physical access wipes Wi-Fi and forces the device back into setup mode — a deliberate recovery feature that doubles as a denial-of-service against the automation tier. Availability, not confidentiality; <code>SW1</code>/<code>SW2</code> bypass keeps the screen operable, so the impact is bounded and accepted.</p>
+</li>
+<li>
+<p><strong>CSRF (B1).</strong> Accepted: no token, and Basic-auth&#8217;s ambient browser credentials make drive-by POSTs from a malicious LAN page the plausible vector. Mitigations (SameSite boundaries, token) are noted for a future <code>2.0</code> if the household ever adds untrusted VLAN guests.</p>
+</li>
+<li>
+<p><strong>Online brute force (B1).</strong> No rate limit or lockout on Basic auth; accepted on the trusted VLAN, re-evaluated by the same trigger as the cleartext acceptance.</p>
+</li>
+<li>
+<p><strong>Supply chain (B6).</strong> Controls in place and verified: digest-pinned toolchain container, <code>--locked</code> builds against the committed lockfile, reproducible-release archive gate. Residual: the release tarball itself is trusted by filename and manifest hash only; signed artifacts remain unimplemented.</p>
+</li>
+<li>
+<p><strong><code>pi-programmer</code> cross-reference.</strong> The programmer host&#8217;s own acceptances (portal shutdown QR token, sudoers grant) belong to a separate trust domain and repository. It touches this device only at B6 (serial flashing) and inherits its own risk record; we do not import or re-judge those acceptances here.</p>
+</li>
+</ul>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_residual_risk_summary">5.12.7. Residual Risk Summary</h4>
+<div class="paragraph">
+<p>Acceptances recorded in <a href="#sec-psc-contracts">Operating Contracts</a> today cover the fail-closed fallback AP (enforced, not open) and cleartext LAN HTTP on the trusted VLAN, with the WAN/guest-VLAN re-evaluation trigger. The owner&#8217;s threat enumeration adds acceptances that this document records on the contracts' behalf — OTA upload reachability from AP mode, CSRF, brute-force exposure, the <code>IO0</code> availability window, and MQTT&#8217;s trust-in-broker-clients model — and should migrate into the Explicit Security Posture section at its next revision.</p>
+</div>
+<div class="paragraph">
+<p>What remains open after every existing control and acceptance:</p>
+</div>
+<div class="olist arabic">
+<ol class="arabic">
+<li>
+<p><strong>Per-device setup credentials</strong> (T1/T3): serial-derived AP passphrase and Web password with factory-reset restoration — the highest-value unimplemented control, because it removes the last shared secret from the bootstrap path.</p>
+</li>
+<li>
+<p><strong>Optional STA-mode HTTPS</strong> (T2) reusing the homelab CA — recommended, explicitly optional, recorded as an additive contract change if adopted.</p>
+</li>
+<li>
+<p><strong>Swagger toggle</strong> (T4) — small, dev-on/production-off, closes the widest information-disclosure residual.</p>
+</li>
+<li>
+<p><strong>Flash encryption and image signing</strong> — documented hardening options with real brick/supply-chain trade-offs; deliberately not adopted for a no-cold-spare household appliance.</p>
+</li>
+</ol>
+</div>
+<div class="paragraph">
+<p>We accept the boundary model as stated: within the household, physical access and label possession are the keys; outside it, WPA2, TLS-to-broker, the pinned supply chain, and the motor state machine carry the load.</p>
+</div>
+<div class="paragraph">
+<p>Re-evaluation triggers carried over unchanged from the contract posture: any WAN exposure, guest-VLAN placement, or distribution beyond this household revokes the cleartext-HTTP and UART acceptances and requires a fresh pass over this document plus a new ADR — the model above is valid only for the single-household deployment as built.</p>
+</div>
+</div>
+</div>
+<div class="sect2">
+<h3 id="sec-psc-adrs">5.13. Architecture Decision Records (<code>projector-screen-controller</code>)</h3>
 <div class="paragraph">
 <p>Decisions are numbered with 4 digits in steps of 10 starting at <code>0010</code>.
 Owner and sole approver: Sean Donnellan.</p>
@@ -2475,7 +2970,7 @@ Owner and sole approver: Sean Donnellan.</p>
 </tbody>
 </table>
 <div class="sect3">
-<h4 id="adr-psc-0010">5.12.1. ADR-0010: ESP32_Relay_AC_X2 Platform and Optional Peripherals</h4>
+<h4 id="adr-psc-0010">5.13.1. ADR-0010: ESP32_Relay_AC_X2 Platform and Optional Peripherals</h4>
 <div class="paragraph">
 <p><strong>Status:</strong> Accepted</p>
 </div>
@@ -2483,7 +2978,7 @@ Owner and sole approver: Sean Donnellan.</p>
 <p><strong>Date:</strong> 2026-12-12</p>
 </div>
 <div class="sect4">
-<h5 id="_context">5.12.1.1. Context</h5>
+<h5 id="_context">5.13.1.1. Context</h5>
 <div class="paragraph">
 <p>The previous draft targeted a NodeMCU v2 (ESP8266) wired to a separate 2-channel relay module.
 The actual hardware on hand is an integrated <code>ESP32_Relay_AC_X2</code> (<code>303E32AC210</code>) carrier board with an ESP32-WROOM-32E module, two onboard 220VAC relays, and an onboard mains PSU.
@@ -2496,7 +2991,26 @@ It has no onboard USB-to-UART bridge; initial flashing connects 4 wires (<code>3
 </div>
 </div>
 <div class="sect4">
-<h5 id="_decision">5.12.1.2. Decision</h5>
+<h5 id="_options_considered">5.13.1.2. Options Considered</h5>
+<div class="ulist">
+<ul>
+<li>
+<p><strong>Stay on the ESP8266 (NodeMCU v2) draft with an external 2-channel relay module</strong> — rejected: the draft already showed the defect class this project must eliminate (hardcoded MQTT settings, overwritten Wi-Fi credentials on boot, a <code>/save</code> endpoint that dropped the softAP before replying), and the ESP8266 offers less RAM for TLS plus no first-class ESP-IDF NVS/OTA/mDNS stack.</p>
+</li>
+<li>
+<p><strong>Commercial controller (Shelly 2PM Gen3, Sonoff DualR3, Tuya Wi-Fi+RF; ~12–25 EUR)</strong> — rejected: none offers a physical series-relay interlock or a dead-MCU 220VAC manual bypass, firmware is proprietary, and vendor hardware generations churn (the Gen2 Plus 2PM is already discontinued) — see the market-contender analysis in <code>requirements.adoc</code>.</p>
+</li>
+<li>
+<p><strong>ESP32 dev board + MicroPython</strong> — rejected: no A/B firmware rollback and RAM limits when TLS and HTTP run alongside the control loop (the constraints later resolved in <a href="#adr-psc-0050">ADR-0050</a>).</p>
+</li>
+<li>
+<p><strong>ESP32_Relay_AC_X2 integrated carrier board (<code>303E32AC210</code>) with Rust on ESP-IDF</strong> — chosen: matches the hardware on hand, integrates the mains PSU and both relays, and unlocks native NVS, <code>EspHttpServer</code>, captive DNS, <code>EspOta</code> A/B rollback, and a UART0 CLI without third-party filesystem hacks.</p>
+</li>
+</ul>
+</div>
+</div>
+<div class="sect4">
+<h5 id="_decision">5.13.1.3. Decision</h5>
 <div class="paragraph">
 <p>Target ESP-IDF v5.3 (<code>xtensa-esp32-espidf</code>, Rust <code>esp-idf-svc</code> — see <a href="#adr-psc-0050">ADR-0050</a>) using the canonical GPIO pin map in <a href="#psc-gpio-pinout">GPIO Pinout</a> (illustrated below).</p>
 </div>
@@ -2512,7 +3026,7 @@ Build a merged flash image (<code>firmware-merged.bin</code>) on the x86_64 work
 </div>
 </div>
 <div class="sect4">
-<h5 id="_consequences">5.12.1.3. Consequences</h5>
+<h5 id="_consequences">5.13.1.4. Consequences</h5>
 <div class="sect5">
 <h6 id="_positive">Positive</h6>
 <div class="ulist">
@@ -2543,9 +3057,42 @@ Build a merged flash image (<code>firmware-merged.bin</code>) on the x86_64 work
 </div>
 </div>
 </div>
+<div class="sect4">
+<h5 id="_traces">5.13.1.5. Traces</h5>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 25%;">
+<col style="width: 75%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Aspect</th>
+<th class="tableblock halign-left valign-top">Identifiers</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Supports</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>REQ-HW-01</code>, <code>REQ-STAND-03</code>, <code>REQ-SAFE-02</code>, <code>REQ-OTA-03</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Verified by</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>VER-STAND-02</code>, <code>VER-STAND-03</code>, <code>VER-STAND-04</code>, <code>VER-OTA-02</code>, <code>VER-OTA-07</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Operating contract</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Supported board revision and mandatory <code>CONFIG_SPIRAM=n</code> constraint (<code>contracts.adoc</code>, Supported Hardware table)</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Open verification</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>VER-HW-03</code> enclosure wall mount — <code>SKIPPED</code> until the OpenSCAD keyhole slots are added</p></td>
+</tr>
+</tbody>
+</table>
+</div>
 </div>
 <div class="sect3">
-<h4 id="adr-psc-0020">5.12.2. ADR-0020: Series Relay Hardware Interlock and Direction Inversion</h4>
+<h4 id="adr-psc-0020">5.13.2. ADR-0020: Series Relay Hardware Interlock and Direction Inversion</h4>
 <div class="paragraph">
 <p><strong>Status:</strong> Accepted</p>
 </div>
@@ -2553,7 +3100,7 @@ Build a merged flash image (<code>firmware-merged.bin</code>) on the x86_64 work
 <p><strong>Date:</strong> 2026-12-12</p>
 </div>
 <div class="sect4">
-<h5 id="_context_2">5.12.2.1. Context</h5>
+<h5 id="_context_2">5.13.2.1. Context</h5>
 <div class="paragraph">
 <p>The 60KTYZ 220VAC synchronous motor has separate Up and Down phase windings.
 Energizing both windings simultaneously can damage the motor or trip protection.
@@ -2580,7 +3127,26 @@ The earlier ESP8266 draft wired Relay 1 directly to Up and Relay 2 directly to D
 </div>
 </div>
 <div class="sect4">
-<h5 id="_decision_2">5.12.2.2. Decision</h5>
+<h5 id="_options_considered_2">5.13.2.2. Options Considered</h5>
+<div class="ulist">
+<ul>
+<li>
+<p><strong>One relay per winding with a software-only interlock</strong> — rejected: this was the earlier ESP8266 wiring; a single firmware bug, boot glitch, or stuck task can energize both 220VAC windings at once, violating <code>REQ-SAFE-01</code> ("even under software fault").</p>
+</li>
+<li>
+<p><strong>Dual-coil latching relay for direction</strong> — rejected: a latching relay holds its contact position through power loss, defeating the fail-safe of both relays resting <code>LOW</code> at boot (<code>REQ-SAFE-02</code>) and complicating the manual-bypass handover.</p>
+</li>
+<li>
+<p><strong>Solid-state motor driver / H-bridge IC</strong> — rejected: H-bridge topologies are DC technology; switching two 220VAC synchronous-motor windings requires mechanically rated mains relays, and a solid-state stage would add heat, cost, and a failure mode with no simple manual bypass.</p>
+</li>
+<li>
+<p><strong>Series <code>K1</code> Power → <code>K2</code> Direction relays with hardware settle times</strong> — chosen: simultaneous winding energization becomes physically impossible at the contact level, software only ever selects one direction, and the <code>SW1</code>/<code>SW2</code> toggles splice into the same series chain to form the <code>0 s</code> RTO manual bypass (<code>REQ-STAND-04</code>).</p>
+</li>
+</ul>
+</div>
+</div>
+<div class="sect4">
+<h5 id="_decision_2">5.13.2.3. Decision</h5>
 <div class="paragraph">
 <p>Implement the series Power + Direction relay model in a non-blocking state machine:</p>
 </div>
@@ -2616,7 +3182,7 @@ The earlier ESP8266 draft wired Relay 1 directly to Up and Relay 2 directly to D
 </div>
 </div>
 <div class="sect4">
-<h5 id="_consequences_2">5.12.2.3. Consequences</h5>
+<h5 id="_consequences_2">5.13.2.4. Consequences</h5>
 <div class="sect5">
 <h6 id="_positive_2">Positive</h6>
 <div class="ulist">
@@ -2650,9 +3216,46 @@ The earlier ESP8266 draft wired Relay 1 directly to Up and Relay 2 directly to D
 </div>
 </div>
 </div>
+<div class="sect4">
+<h5 id="_traces_2">5.13.2.5. Traces</h5>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 25%;">
+<col style="width: 75%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Aspect</th>
+<th class="tableblock halign-left valign-top">Identifiers</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Supports</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>REQ-SAFE-01</code>, <code>REQ-SAFE-03</code>, <code>REQ-SAFE-04</code>, <code>REQ-SAFE-06</code>, <code>REQ-STAND-04</code>, <code>REQ-REL-01</code>, <code>REQ-HW-02</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Verified by</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>VER-CORE-01</code>, <code>VER-CORE-02</code>, <code>VER-CORE-06</code>, <code>VER-CORE-07</code>, <code>VER-CORE-09</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Operating contract</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Hardware Safety Invariants (Non-Overridable) section (<code>contracts.adoc</code>)</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Open verification</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>VER-HW-01</code>, <code>VER-HW-02</code> — <code>SKIPPED</code> until the 220VAC harness is wired; the interlock&#8217;s physical behavior is therefore not yet commissioned</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Risk register</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>RISK-01</code>, <code>RISK-02</code>, <code>RISK-03</code> (<code>risk-register.adoc</code>)</p></td>
+</tr>
+</tbody>
+</table>
+</div>
 </div>
 <div class="sect3">
-<h4 id="adr-psc-0030">5.12.3. ADR-0030: Captive AP Bootstrap, Authenticated Web UI, and Optional MQTT</h4>
+<h4 id="adr-psc-0030">5.13.3. ADR-0030: Captive AP Bootstrap, Authenticated Web UI, and Optional MQTT</h4>
 <div class="paragraph">
 <p><strong>Status:</strong> Accepted</p>
 </div>
@@ -2660,7 +3263,7 @@ The earlier ESP8266 draft wired Relay 1 directly to Up and Relay 2 directly to D
 <p><strong>Date:</strong> 2026-12-12</p>
 </div>
 <div class="sect4">
-<h5 id="_context_3">5.12.3.1. Context</h5>
+<h5 id="_context_3">5.13.3.1. Context</h5>
 <div class="paragraph">
 <p>The controller must deploy cleanly into new Wi-Fi environments without recompiling credentials into firmware.
 An MQTT broker may be unavailable during initial setup, network outages, or standalone installations.
@@ -2671,7 +3274,26 @@ The earlier ESP8266 sketch had three defects: it hardcoded MQTT broker settings,
 </div>
 </div>
 <div class="sect4">
-<h5 id="_decision_3">5.12.3.2. Decision</h5>
+<h5 id="_options_considered_3">5.13.3.2. Options Considered</h5>
+<div class="ulist">
+<ul>
+<li>
+<p><strong>Compile credentials into firmware, MQTT-only operation</strong> — rejected: recreates the ESP8266 defect of hardcoded broker settings, fails <code>REQ-STAND-02</code> (must run fully without MQTT), and every Wi-Fi move would need a reflash near the ceiling.</p>
+</li>
+<li>
+<p><strong>Vendor cloud service for provisioning and control (Tuya/eWeLink style)</strong> — rejected: violates the strictly-cloudless requirement (<code>REQ-BIZ-01</code>); no vendor accounts, servers, or telemetry are acceptable for a household mains actuator.</p>
+</li>
+<li>
+<p><strong>Open fallback AP for contingency recovery</strong> — rejected: an open AP on a mains motor controller lets passers-by actuate the screen; <code>REQ-SEC-02</code> demands the AP never fails open.</p>
+</li>
+<li>
+<p><strong>Locked WPA2 captive AP + authenticated Web UI/REST + optional MQTT/MQTTS</strong> — chosen: provisioning and full control survive with zero LAN Wi-Fi, zero MQTT, and zero displays, while default-credential warnings and the accepted cleartext-LAN posture keep the security story explicit.</p>
+</li>
+</ul>
+</div>
+</div>
+<div class="sect4">
+<h5 id="_decision_3">5.13.3.3. Decision</h5>
 <div class="olist arabic">
 <ol class="arabic">
 <li>
@@ -2701,7 +3323,7 @@ The earlier ESP8266 sketch had three defects: it hardcoded MQTT broker settings,
 </div>
 </div>
 <div class="sect4">
-<h5 id="_consequences_3">5.12.3.3. Consequences</h5>
+<h5 id="_consequences_3">5.13.3.4. Consequences</h5>
 <div class="sect5">
 <h6 id="_positive_3">Positive</h6>
 <div class="ulist">
@@ -2732,9 +3354,46 @@ The earlier ESP8266 sketch had three defects: it hardcoded MQTT broker settings,
 </div>
 </div>
 </div>
+<div class="sect4">
+<h5 id="_traces_3">5.13.3.5. Traces</h5>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 25%;">
+<col style="width: 75%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Aspect</th>
+<th class="tableblock halign-left valign-top">Identifiers</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Supports</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>REQ-BIZ-01</code>, <code>REQ-STAND-01</code>, <code>REQ-STAND-02</code>, <code>REQ-OPS-01</code>, <code>REQ-FUNC-01</code>, <code>REQ-FUNC-05</code>, <code>REQ-FUNC-06</code>, <code>REQ-HW-05</code>, <code>REQ-SEC-01</code>, <code>REQ-SEC-02</code>, <code>REQ-SEC-04</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Verified by</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>VER-STAND-01</code>, <code>VER-CORE-04</code>, <code>VER-WIFI-01</code>, <code>VER-WIFI-02</code>, <code>VER-WIFI-03</code>, <code>VER-WIFI-04</code>, <code>VER-WIFI-06</code>, <code>VER-MQTT-01</code>, <code>VER-MQTT-02</code>, <code>VER-MQTT-03</code>, <code>VER-MQTT-04</code>, <code>VER-MQTT-05</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Security posture</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Cleartext LAN HTTP acceptance, fail-closed AP enforcement, and the WAN/guest-VLAN re-evaluation trigger (<code>contracts.adoc</code>, Explicit Security Posture and Risk Acceptance)</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Open verification</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>VER-HW-04</code> production credential rotation and enclosure QR label — <code>SKIPPED</code> until first production install</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Risk register</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>RISK-04</code>, <code>RISK-05</code>, <code>RISK-11</code> (<code>risk-register.adoc</code>)</p></td>
+</tr>
+</tbody>
+</table>
+</div>
 </div>
 <div class="sect3">
-<h4 id="adr-psc-0040">5.12.4. ADR-0040: Timed Travel Caps, Jog Control, and State Honesty</h4>
+<h4 id="adr-psc-0040">5.13.4. ADR-0040: Timed Travel Caps, Jog Control, and State Honesty</h4>
 <div class="paragraph">
 <p><strong>Status:</strong> Accepted</p>
 </div>
@@ -2742,7 +3401,7 @@ The earlier ESP8266 sketch had three defects: it hardcoded MQTT broker settings,
 <p><strong>Date:</strong> 2026-12-12</p>
 </div>
 <div class="sect4">
-<h5 id="_context_4">5.12.4.1. Context</h5>
+<h5 id="_context_4">5.13.4.1. Context</h5>
 <div class="paragraph">
 <p>The 3 m projector screen has physical lead-screw limit switches that cut mains power at full-up and full-down travel.
 Those switches are internal to the motor housing and are not wired back to the ESP32.
@@ -2763,7 +3422,26 @@ Manual bypass toggles can also move the screen without the ESP32&#8217;s knowled
 </div>
 </div>
 <div class="sect4">
-<h5 id="_decision_4">5.12.4.2. Decision</h5>
+<h5 id="_options_considered_4">5.13.4.2. Options Considered</h5>
+<div class="ulist">
+<ul>
+<li>
+<p><strong>Untimed travel (run until the operator stops)</strong> — rejected: a stuck browser tab, MQTT client, or queue backlog could hold the motor energized indefinitely; <code>REQ-SAFE-05</code> requires a hard continuous energized ceiling.</p>
+</li>
+<li>
+<p><strong>Wire the lead-screw limit switches back to the ESP32 for position feedback</strong> — rejected: the limit switches cut 220VAC directly inside the motor housing; bringing mains-level feedback onto the low-voltage board adds isolation cost and wiring for no operator-visible benefit, and the manual bypass would still bypass the controller ("physical observability limit", <code>requirements.adoc</code>).</p>
+</li>
+<li>
+<p><strong>Encoder, reed sensor, or current sensing for true position</strong> — rejected: adds hardware, calibration, and failure modes for a feature (percentage position) that the household WAF criterion never asked for; deferred as a possible future revision per the ADR&#8217;s negative consequence.</p>
+</li>
+<li>
+<p><strong>Hybrid: directional time caps + hard energized-time ceiling + bounded jog + honest commanded states</strong> — chosen: zero extra sensors, relays always return to <code>LOW</code>, and the controller never fabricates physical position (<code>REQ-SAFE-08</code>).</p>
+</li>
+</ul>
+</div>
+</div>
+<div class="sect4">
+<h5 id="_decision_4">5.13.4.3. Decision</h5>
 <div class="olist arabic">
 <ol class="arabic">
 <li>
@@ -2785,7 +3463,7 @@ Manual bypass toggles can also move the screen without the ESP32&#8217;s knowled
 </div>
 </div>
 <div class="sect4">
-<h5 id="_consequences_4">5.12.4.3. Consequences</h5>
+<h5 id="_consequences_4">5.13.4.4. Consequences</h5>
 <div class="sect5">
 <h6 id="_positive_4">Positive</h6>
 <div class="ulist">
@@ -2813,9 +3491,46 @@ Manual bypass toggles can also move the screen without the ESP32&#8217;s knowled
 </div>
 </div>
 </div>
+<div class="sect4">
+<h5 id="_traces_4">5.13.4.5. Traces</h5>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 25%;">
+<col style="width: 75%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Aspect</th>
+<th class="tableblock halign-left valign-top">Identifiers</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Supports</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>REQ-SAFE-05</code>, <code>REQ-SAFE-08</code>, <code>REQ-FUNC-01</code>, <code>REQ-FUNC-02</code>, <code>REQ-OPS-01</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Verified by</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>VER-CORE-03</code>, <code>VER-CORE-08</code>, <code>VER-MQTT-04</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Operating contract</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">"No physical position claim" acknowledgement semantics (<code>contracts.adoc</code>)</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Open verification</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>VER-HW-02</code> live motor bench run with <code>invert_direction</code> — <code>SKIPPED</code>, blocked on the 220VAC harness</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Risk register</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>RISK-03</code> (<code>risk-register.adoc</code>)</p></td>
+</tr>
+</tbody>
+</table>
+</div>
 </div>
 <div class="sect3">
-<h4 id="adr-psc-0050">5.12.5. ADR-0050: Rust (<code>esp-idf-svc</code>), A/B OTA Rollback, MQTTS, and Pinned LTS Container</h4>
+<h4 id="adr-psc-0050">5.13.5. ADR-0050: Rust (<code>esp-idf-svc</code>), A/B OTA Rollback, MQTTS, and Pinned LTS Container</h4>
 <div class="paragraph">
 <p><strong>Status:</strong> Accepted</p>
 </div>
@@ -2823,7 +3538,7 @@ Manual bypass toggles can also move the screen without the ESP32&#8217;s knowled
 <p><strong>Date:</strong> 2026-12-12</p>
 </div>
 <div class="sect4">
-<h5 id="_context_5">5.12.5.1. Context</h5>
+<h5 id="_context_5">5.13.5.1. Context</h5>
 <div class="paragraph">
 <p>The projector screen controller sits mounted near the ceiling next to a 3 m screen.
 Removing the enclosure to attach a 4-wire 3.3 V FTDI UART serial adapter after a bad update is costly.
@@ -2857,7 +3572,26 @@ MicroPython lacks A/B firmware rollback and hits RAM limits alongside TLS and HT
 </div>
 </div>
 <div class="sect4">
-<h5 id="_decision_5">5.12.5.2. Decision</h5>
+<h5 id="_options_considered_5">5.13.5.2. Options Considered</h5>
+<div class="ulist">
+<ul>
+<li>
+<p><strong>Arduino C++ on ESP32</strong> — rejected: the Arduino core ships a prebuilt bootloader without <code>CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE</code>, and <code>WiFiClientSecure</code> performs synchronous TLS handshakes that could block emergency <code>STOP</code> during negotiation — both directly contradict the no-ladder OTA and encrypted-MQTT goals above.</p>
+</li>
+<li>
+<p><strong>MicroPython on ESP32</strong> — rejected: no A/B firmware rollback and RAM limits once TLS and HTTP run alongside the motion loop; dynamic typing also works against the compile-time safety-invariant goal.</p>
+</li>
+<li>
+<p><strong>ESP-IDF in C</strong> — rejected: ESP-IDF itself is fine, but C forfeits the memory/type safety and the pure <code>no_std</code> core that makes the interlock invariants testable on the host (<code>REQ-TEST-01</code>).</p>
+</li>
+<li>
+<p><strong>Rust on ESP-IDF (<code>esp-idf-svc</code>), two-crate split vs. single monolithic crate</strong> — chosen: <code>screen-core</code> (pure <code>no_std</code>) keeps every safety invariant host-testable in seconds while <code>screen-fw</code> quarantines all Xtensa/ESP-IDF glue; a monolith would tie the safety logic to the toolchain and force hardware-in-loop testing for every change.</p>
+</li>
+</ul>
+</div>
+</div>
+<div class="sect4">
+<h5 id="_decision_5">5.13.5.3. Decision</h5>
 <div class="paragraph">
 <p>Implement the controller as a two-crate Rust workspace targeting ESP-IDF v5.3 (<code>esp-idf-svc</code> <code>std</code>):</p>
 </div>
@@ -2887,7 +3621,7 @@ MicroPython lacks A/B firmware rollback and hits RAM limits alongside TLS and HT
 </div>
 </div>
 <div class="sect4">
-<h5 id="_consequences_5">5.12.5.3. Consequences</h5>
+<h5 id="_consequences_5">5.13.5.4. Consequences</h5>
 <div class="sect5">
 <h6 id="_positive_5">Positive</h6>
 <div class="ulist">
@@ -2924,17 +3658,54 @@ MicroPython lacks A/B firmware rollback and hits RAM limits alongside TLS and HT
 </div>
 </div>
 </div>
+<div class="sect4">
+<h5 id="_traces_5">5.13.5.5. Traces</h5>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 25%;">
+<col style="width: 75%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Aspect</th>
+<th class="tableblock halign-left valign-top">Identifiers</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Supports</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>REQ-LTS-01</code>, <code>REQ-OTA-01</code>, <code>REQ-OTA-02</code>, <code>REQ-OTA-03</code>, <code>REQ-TEST-01</code>, <code>REQ-REL-01</code>, <code>REQ-FUNC-05</code>, <code>REQ-SEC-03</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Verified by</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>VER-OTA-01</code>, <code>VER-OTA-02</code>, <code>VER-OTA-03</code>, <code>VER-OTA-04</code>, <code>VER-OTA-06</code>, <code>VER-MQTT-06</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Operating contract</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">OTA Boot Confirmation Gate and OTA Helper Success Gate (<code>contracts.adoc</code>)</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Open verification</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>VER-OTA-05</code> air-gapped (<code>--network=none</code>) rebuild — <code>SKIPPED</code> until the Cargo and <code>.embuild</code> caches are archived</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Risk register</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>RISK-06</code>, <code>RISK-09</code> (<code>risk-register.adoc</code>)</p></td>
+</tr>
+</tbody>
+</table>
+</div>
 </div>
 </div>
 <div class="sect2">
-<h3 id="sec-psc-verification">5.13. Projector Screen Controller Verification Matrix</h3>
+<h3 id="sec-psc-verification">5.14. Projector Screen Controller Verification Matrix</h3>
 <div class="paragraph">
 <p>Architecture states intent.
 Verification tests the hypothesis.
 Every check traces to explicit requirements (<code>REQ-*</code>) and Architecture Decision Records (<code>ADR-0010</code>–<code>ADR-0050</code>).</p>
 </div>
 <div class="sect3">
-<h4 id="_verdict_taxonomy">5.13.1. Verdict Taxonomy</h4>
+<h4 id="_verdict_taxonomy">5.14.1. Verdict Taxonomy</h4>
 <div class="paragraph">
 <p>Verification tests hypotheses.
 An unexpected system outcome is a <strong>deviation</strong>, never a test failure.</p>
@@ -2957,7 +3728,7 @@ An unexpected system outcome is a <strong>deviation</strong>, never a test failu
 </div>
 </div>
 <div class="sect3">
-<h4 id="_verification_summary">5.13.2. Verification Summary</h4>
+<h4 id="_verification_summary">5.14.2. Verification Summary</h4>
 <table class="tableblock frame-all grid-all stretch">
 <colgroup>
 <col style="width: 22.2222%;">
@@ -3038,13 +3809,13 @@ An unexpected system outcome is a <strong>deviation</strong>, never a test failu
 </table>
 </div>
 <div class="sect3">
-<h4 id="ver-psc-01">5.13.3. 01 — Core Logic &amp; Interlock Unit Tests</h4>
+<h4 id="ver-psc-01">5.14.3. 01 — Core Logic &amp; Interlock Unit Tests</h4>
 <div class="paragraph">
 <p><strong>TOGAF Domain:</strong> Application Architecture — pure-Rust <code>no_std</code> control core (<code>crates/screen-core</code>).
 Verifies relay interlock invariants, timing bounds, direction inversion, command parsing, constant-time auth, and RFC 6762 mDNS packet handling.</p>
 </div>
 <div class="sect4">
-<h5 id="_ver_core_01_boot_defaults_relay_settle_pass">5.13.3.1. VER-CORE-01: Boot Defaults &amp; Relay Settle [PASS]</h5>
+<h5 id="_ver_core_01_boot_defaults_relay_settle_pass">5.14.3.1. VER-CORE-01: Boot Defaults &amp; Relay Settle [PASS]</h5>
 <div class="ulist">
 <ul>
 <li>
@@ -3069,7 +3840,7 @@ Verifies relay interlock invariants, timing bounds, direction inversion, command
 </div>
 </div>
 <div class="sect4">
-<h5 id="_ver_core_02_direction_reversal_guard_instant_stop_pass">5.13.3.2. VER-CORE-02: Direction Reversal Guard &amp; Instant STOP [PASS]</h5>
+<h5 id="_ver_core_02_direction_reversal_guard_instant_stop_pass">5.14.3.2. VER-CORE-02: Direction Reversal Guard &amp; Instant STOP [PASS]</h5>
 <div class="ulist">
 <ul>
 <li>
@@ -3094,7 +3865,7 @@ Verifies relay interlock invariants, timing bounds, direction inversion, command
 </div>
 </div>
 <div class="sect4">
-<h5 id="_ver_core_03_directional_caps_jog_timer_direction_latch_pass">5.13.3.3. VER-CORE-03: Directional Caps, Jog Timer &amp; Direction Latch [PASS]</h5>
+<h5 id="_ver_core_03_directional_caps_jog_timer_direction_latch_pass">5.14.3.3. VER-CORE-03: Directional Caps, Jog Timer &amp; Direction Latch [PASS]</h5>
 <div class="ulist">
 <ul>
 <li>
@@ -3119,7 +3890,7 @@ Verifies relay interlock invariants, timing bounds, direction inversion, command
 </div>
 </div>
 <div class="sect4">
-<h5 id="_ver_core_04_command_parser_constant_time_auth_wpa2_ap_passphrase_validation_pass">5.13.3.4. VER-CORE-04: Command Parser, Constant-Time Auth &amp; WPA2 AP Passphrase Validation [PASS]</h5>
+<h5 id="_ver_core_04_command_parser_constant_time_auth_wpa2_ap_passphrase_validation_pass">5.14.3.4. VER-CORE-04: Command Parser, Constant-Time Auth &amp; WPA2 AP Passphrase Validation [PASS]</h5>
 <div class="ulist">
 <ul>
 <li>
@@ -3144,7 +3915,7 @@ Verifies relay interlock invariants, timing bounds, direction inversion, command
 </div>
 </div>
 <div class="sect4">
-<h5 id="_ver_core_05_rfc_6762_mdns_query_matcher_packet_builder_pass">5.13.3.5. VER-CORE-05: RFC 6762 mDNS Query Matcher &amp; Packet Builder [PASS]</h5>
+<h5 id="_ver_core_05_rfc_6762_mdns_query_matcher_packet_builder_pass">5.14.3.5. VER-CORE-05: RFC 6762 mDNS Query Matcher &amp; Packet Builder [PASS]</h5>
 <div class="ulist">
 <ul>
 <li>
@@ -3169,7 +3940,7 @@ Verifies relay interlock invariants, timing bounds, direction inversion, command
 </div>
 </div>
 <div class="sect4">
-<h5 id="_ver_core_06_direct_reversal_100_ms_power_off_hold_no_simultaneous_flip_pass">5.13.3.6. VER-CORE-06: Direct Reversal 100 ms Power-Off Hold (No Simultaneous Flip) [PASS]</h5>
+<h5 id="_ver_core_06_direct_reversal_100_ms_power_off_hold_no_simultaneous_flip_pass">5.14.3.6. VER-CORE-06: Direct Reversal 100 ms Power-Off Hold (No Simultaneous Flip) [PASS]</h5>
 <div class="ulist">
 <ul>
 <li>
@@ -3194,7 +3965,7 @@ Verifies relay interlock invariants, timing bounds, direction inversion, command
 </div>
 </div>
 <div class="sect4">
-<h5 id="_ver_core_07_stop_opposite_command_cannot_bypass_1_s_guard_pass">5.13.3.7. VER-CORE-07: <code>STOP</code> + Opposite Command Cannot Bypass 1 s Guard [PASS]</h5>
+<h5 id="_ver_core_07_stop_opposite_command_cannot_bypass_1_s_guard_pass">5.14.3.7. VER-CORE-07: <code>STOP</code> + Opposite Command Cannot Bypass 1 s Guard [PASS]</h5>
 <div class="ulist">
 <ul>
 <li>
@@ -3219,7 +3990,7 @@ Verifies relay interlock invariants, timing bounds, direction inversion, command
 </div>
 </div>
 <div class="sect4">
-<h5 id="_ver_core_08_hard_maximum_continuous_energized_time_ceiling_pass">5.13.3.8. VER-CORE-08: Hard Maximum Continuous Energized Time Ceiling [PASS]</h5>
+<h5 id="_ver_core_08_hard_maximum_continuous_energized_time_ceiling_pass">5.14.3.8. VER-CORE-08: Hard Maximum Continuous Energized Time Ceiling [PASS]</h5>
 <div class="ulist">
 <ul>
 <li>
@@ -3244,7 +4015,7 @@ Verifies relay interlock invariants, timing bounds, direction inversion, command
 </div>
 </div>
 <div class="sect4">
-<h5 id="_ver_core_09_gpio_error_latch_and_confirmed_write_guard_pass">5.13.3.9. VER-CORE-09: GPIO Error Latch and Confirmed Write Guard [PASS]</h5>
+<h5 id="_ver_core_09_gpio_error_latch_and_confirmed_write_guard_pass">5.14.3.9. VER-CORE-09: GPIO Error Latch and Confirmed Write Guard [PASS]</h5>
 <div class="ulist">
 <ul>
 <li>
@@ -3270,13 +4041,13 @@ Verifies relay interlock invariants, timing bounds, direction inversion, command
 </div>
 </div>
 <div class="sect3">
-<h4 id="ver-psc-02">5.13.4. 02 — Standalone Boot, Board Hardware &amp; Serial CLI</h4>
+<h4 id="ver-psc-02">5.14.4. 02 — Standalone Boot, Board Hardware &amp; Serial CLI</h4>
 <div class="paragraph">
 <p><strong>TOGAF Domain:</strong> Technology Architecture — <code>ESP32_Relay_AC_X2</code> (<code>303E32AC210</code>) board peripherals and offline standalone operation.
 Verifies captive AP bootstrap without Wi-Fi, boot Wi-Fi scan, relay safe state, onboard LED, hardware self-tests, <code>UART0</code> CLI, and optional OLED/WS2812.</p>
 </div>
 <div class="sect4">
-<h5 id="_ver_stand_01_locked_wpa2_standalone_ap_motor_setup_boot_wi_fi_scan_pass">5.13.4.1. VER-STAND-01: Locked WPA2 Standalone AP (<code>motor-setup</code>) &amp; Boot Wi-Fi Scan [PASS]</h5>
+<h5 id="_ver_stand_01_locked_wpa2_standalone_ap_motor_setup_boot_wi_fi_scan_pass">5.14.4.1. VER-STAND-01: Locked WPA2 Standalone AP (<code>motor-setup</code>) &amp; Boot Wi-Fi Scan [PASS]</h5>
 <div class="ulist">
 <ul>
 <li>
@@ -3301,7 +4072,7 @@ Verifies captive AP bootstrap without Wi-Fi, boot Wi-Fi scan, relay safe state, 
 </div>
 </div>
 <div class="sect4">
-<h5 id="_ver_stand_02_onboard_status_led_boot_relay_silence_pass">5.13.4.2. VER-STAND-02: Onboard Status LED &amp; Boot Relay Silence [PASS]</h5>
+<h5 id="_ver_stand_02_onboard_status_led_boot_relay_silence_pass">5.14.4.2. VER-STAND-02: Onboard Status LED &amp; Boot Relay Silence [PASS]</h5>
 <div class="ulist">
 <ul>
 <li>
@@ -3326,7 +4097,7 @@ Verifies captive AP bootstrap without Wi-Fi, boot Wi-Fi scan, relay safe state, 
 </div>
 </div>
 <div class="sect4">
-<h5 id="_ver_stand_03_safe_hardware_self_test_api_apitest_pass">5.13.4.3. VER-STAND-03: Safe Hardware Self-Test API (<code>/api/test/*</code>) [PASS]</h5>
+<h5 id="_ver_stand_03_safe_hardware_self_test_api_apitest_pass">5.14.4.3. VER-STAND-03: Safe Hardware Self-Test API (<code>/api/test/*</code>) [PASS]</h5>
 <div class="ulist">
 <ul>
 <li>
@@ -3351,7 +4122,7 @@ Verifies captive AP bootstrap without Wi-Fi, boot Wi-Fi scan, relay safe state, 
 </div>
 </div>
 <div class="sect4">
-<h5 id="_ver_stand_04_headless_optional_oled_probe_uart0_cli_pass">5.13.4.4. VER-STAND-04: Headless Optional OLED Probe &amp; UART0 CLI [PASS]</h5>
+<h5 id="_ver_stand_04_headless_optional_oled_probe_uart0_cli_pass">5.14.4.4. VER-STAND-04: Headless Optional OLED Probe &amp; UART0 CLI [PASS]</h5>
 <div class="ulist">
 <ul>
 <li>
@@ -3376,7 +4147,7 @@ Verifies captive AP bootstrap without Wi-Fi, boot Wi-Fi scan, relay safe state, 
 </div>
 </div>
 <div class="sect4">
-<h5 id="_ver_stand_05_external_ws2812_attached_oled_visual_check_skipped">5.13.4.5. VER-STAND-05: External WS2812 &amp; Attached OLED Visual Check [SKIPPED]</h5>
+<h5 id="_ver_stand_05_external_ws2812_attached_oled_visual_check_skipped">5.14.4.5. VER-STAND-05: External WS2812 &amp; Attached OLED Visual Check [SKIPPED]</h5>
 <div class="ulist">
 <ul>
 <li>
@@ -3402,13 +4173,13 @@ Verifies captive AP bootstrap without Wi-Fi, boot Wi-Fi scan, relay safe state, 
 </div>
 </div>
 <div class="sect3">
-<h4 id="ver-psc-03">5.13.5. 03 — Wi-Fi STA, mDNS, Web API &amp; Security</h4>
+<h4 id="ver-psc-03">5.14.5. 03 — Wi-Fi STA, mDNS, Web API &amp; Security</h4>
 <div class="paragraph">
 <p><strong>TOGAF Domain:</strong> Technology Architecture — LAN connectivity, mDNS service discovery, HTTP API, Swagger UI, and access control.
 Verifies STA persistence, <code>projector-screen.local</code> discovery, unauthenticated <code>/health</code>, constant-time Basic Auth, offline Swagger, and Wi-Fi link recovery.</p>
 </div>
 <div class="sect4">
-<h5 id="_ver_wifi_01_wi_fi_sta_connect_nvs_persistence_pass">5.13.5.1. VER-WIFI-01: Wi-Fi STA Connect &amp; NVS Persistence [PASS]</h5>
+<h5 id="_ver_wifi_01_wi_fi_sta_connect_nvs_persistence_pass">5.14.5.1. VER-WIFI-01: Wi-Fi STA Connect &amp; NVS Persistence [PASS]</h5>
 <div class="ulist">
 <ul>
 <li>
@@ -3433,7 +4204,7 @@ Verifies STA persistence, <code>projector-screen.local</code> discovery, unauthe
 </div>
 </div>
 <div class="sect4">
-<h5 id="_ver_wifi_02_rfc_6762_mdns_discovery_projector_screen_local_pass">5.13.5.2. VER-WIFI-02: RFC 6762 mDNS Discovery (<code>projector-screen.local</code>) [PASS]</h5>
+<h5 id="_ver_wifi_02_rfc_6762_mdns_discovery_projector_screen_local_pass">5.14.5.2. VER-WIFI-02: RFC 6762 mDNS Discovery (<code>projector-screen.local</code>) [PASS]</h5>
 <div class="ulist">
 <ul>
 <li>
@@ -3458,7 +4229,7 @@ Verifies STA persistence, <code>projector-screen.local</code> discovery, unauthe
 </div>
 </div>
 <div class="sect4">
-<h5 id="_ver_wifi_03_unauthenticated_health_constant_time_basic_auth_pass">5.13.5.3. VER-WIFI-03: Unauthenticated <code>/health</code> &amp; Constant-Time Basic Auth [PASS]</h5>
+<h5 id="_ver_wifi_03_unauthenticated_health_constant_time_basic_auth_pass">5.14.5.3. VER-WIFI-03: Unauthenticated <code>/health</code> &amp; Constant-Time Basic Auth [PASS]</h5>
 <div class="ulist">
 <ul>
 <li>
@@ -3483,7 +4254,7 @@ Verifies STA persistence, <code>projector-screen.local</code> discovery, unauthe
 </div>
 </div>
 <div class="sect4">
-<h5 id="_ver_wifi_04_direct_motion_rest_api_offline_swagger_docs_pass">5.13.5.4. VER-WIFI-04: Direct Motion REST API &amp; Offline Swagger (<code>/docs</code>) [PASS]</h5>
+<h5 id="_ver_wifi_04_direct_motion_rest_api_offline_swagger_docs_pass">5.14.5.4. VER-WIFI-04: Direct Motion REST API &amp; Offline Swagger (<code>/docs</code>) [PASS]</h5>
 <div class="ulist">
 <ul>
 <li>
@@ -3508,7 +4279,7 @@ Verifies STA persistence, <code>projector-screen.local</code> discovery, unauthe
 </div>
 </div>
 <div class="sect4">
-<h5 id="_ver_wifi_05_wi_fi_sta_drop_detection_auto_reconnect_skipped">5.13.5.5. VER-WIFI-05: Wi-Fi STA Drop Detection &amp; Auto-Reconnect [SKIPPED]</h5>
+<h5 id="_ver_wifi_05_wi_fi_sta_drop_detection_auto_reconnect_skipped">5.14.5.5. VER-WIFI-05: Wi-Fi STA Drop Detection &amp; Auto-Reconnect [SKIPPED]</h5>
 <div class="ulist">
 <ul>
 <li>
@@ -3533,7 +4304,7 @@ Verifies STA persistence, <code>projector-screen.local</code> discovery, unauthe
 </div>
 </div>
 <div class="sect4">
-<h5 id="_ver_wifi_06_enqueue_acknowledgement_payloads_pass">5.13.5.6. VER-WIFI-06: Enqueue Acknowledgement Payloads [PASS]</h5>
+<h5 id="_ver_wifi_06_enqueue_acknowledgement_payloads_pass">5.14.5.6. VER-WIFI-06: Enqueue Acknowledgement Payloads [PASS]</h5>
 <div class="ulist">
 <ul>
 <li>
@@ -3559,7 +4330,7 @@ Verifies STA persistence, <code>projector-screen.local</code> discovery, unauthe
 </div>
 </div>
 <div class="sect3">
-<h4 id="ver-psc-04">5.13.6. 04 — A/B OTA Rollback, Serial Flash &amp; Pinned LTS Build</h4>
+<h4 id="ver-psc-04">5.14.6. 04 — A/B OTA Rollback, Serial Flash &amp; Pinned LTS Build</h4>
 <div class="paragraph">
 <p>The live results below describe earlier commissioning.
 This revision&#8217;s stricter helper and health fields have not been flashed or tested against the device.</p>
@@ -3569,7 +4340,7 @@ This revision&#8217;s stricter helper and health fields have not been flashed or
 Verifies digest-pinned <code>idf-rust</code> container builds, <code>pi-programmer</code> serial flashing, and bidirectional A/B OTA with bootloader rollback gate.</p>
 </div>
 <div class="sect4">
-<h5 id="_ver_ota_01_digest_pinned_lts_container_build_locked_pass">5.13.6.1. VER-OTA-01: Digest-Pinned LTS Container Build (<code>--locked</code>) [PASS]</h5>
+<h5 id="_ver_ota_01_digest_pinned_lts_container_build_locked_pass">5.14.6.1. VER-OTA-01: Digest-Pinned LTS Container Build (<code>--locked</code>) [PASS]</h5>
 <div class="ulist">
 <ul>
 <li>
@@ -3594,7 +4365,7 @@ Verifies digest-pinned <code>idf-rust</code> container builds, <code>pi-programm
 </div>
 </div>
 <div class="sect4">
-<h5 id="_ver_ota_02_bare_metal_serial_flash_via_pi_programmer_pass">5.13.6.2. VER-OTA-02: Bare-Metal Serial Flash via <code>pi-programmer</code> [PASS]</h5>
+<h5 id="_ver_ota_02_bare_metal_serial_flash_via_pi_programmer_pass">5.14.6.2. VER-OTA-02: Bare-Metal Serial Flash via <code>pi-programmer</code> [PASS]</h5>
 <div class="ulist">
 <ul>
 <li>
@@ -3619,7 +4390,7 @@ Verifies digest-pinned <code>idf-rust</code> container builds, <code>pi-programm
 </div>
 </div>
 <div class="sect4">
-<h5 id="_ver_ota_03_bidirectional_streaming_ab_web_ota_rollback_gate_pass">5.13.6.3. VER-OTA-03: Bidirectional Streaming A/B Web OTA &amp; Rollback Gate [PASS]</h5>
+<h5 id="_ver_ota_03_bidirectional_streaming_ab_web_ota_rollback_gate_pass">5.14.6.3. VER-OTA-03: Bidirectional Streaming A/B Web OTA &amp; Rollback Gate [PASS]</h5>
 <div class="ulist">
 <ul>
 <li>
@@ -3644,7 +4415,7 @@ Verifies digest-pinned <code>idf-rust</code> container builds, <code>pi-programm
 </div>
 </div>
 <div class="sect4">
-<h5 id="_ver_ota_04_bad_firmware_ota_automatic_bootloader_rollback_pass">5.13.6.4. VER-OTA-04: Bad Firmware OTA Automatic Bootloader Rollback [PASS]</h5>
+<h5 id="_ver_ota_04_bad_firmware_ota_automatic_bootloader_rollback_pass">5.14.6.4. VER-OTA-04: Bad Firmware OTA Automatic Bootloader Rollback [PASS]</h5>
 <div class="ulist">
 <ul>
 <li>
@@ -3669,7 +4440,7 @@ Verifies digest-pinned <code>idf-rust</code> container builds, <code>pi-programm
 </div>
 </div>
 <div class="sect4">
-<h5 id="_ver_ota_05_air_gapped_networknone_offline_rebuild_skipped">5.13.6.5. VER-OTA-05: Air-Gapped (<code>--network=none</code>) Offline Rebuild [SKIPPED]</h5>
+<h5 id="_ver_ota_05_air_gapped_networknone_offline_rebuild_skipped">5.14.6.5. VER-OTA-05: Air-Gapped (<code>--network=none</code>) Offline Rebuild [SKIPPED]</h5>
 <div class="ulist">
 <ul>
 <li>
@@ -3694,7 +4465,7 @@ Verifies digest-pinned <code>idf-rust</code> container builds, <code>pi-programm
 </div>
 </div>
 <div class="sect4">
-<h5 id="_ver_ota_06_versioned_release_package_provenance_manifest_pass">5.13.6.6. VER-OTA-06: Versioned Release Package &amp; Provenance Manifest [PASS]</h5>
+<h5 id="_ver_ota_06_versioned_release_package_provenance_manifest_pass">5.14.6.6. VER-OTA-06: Versioned Release Package &amp; Provenance Manifest [PASS]</h5>
 <div class="ulist">
 <ul>
 <li>
@@ -3719,7 +4490,7 @@ Verifies digest-pinned <code>idf-rust</code> container builds, <code>pi-programm
 </div>
 </div>
 <div class="sect4">
-<h5 id="_ver_ota_07_helper_rejects_false_success_pass">5.13.6.7. VER-OTA-07: Helper Rejects False Success [PASS]</h5>
+<h5 id="_ver_ota_07_helper_rejects_false_success_pass">5.14.6.7. VER-OTA-07: Helper Rejects False Success [PASS]</h5>
 <div class="ulist">
 <ul>
 <li>
@@ -3745,13 +4516,13 @@ Verifies digest-pinned <code>idf-rust</code> container builds, <code>pi-programm
 </div>
 </div>
 <div class="sect3">
-<h4 id="ver-psc-05">5.13.7. 05 — Optional MQTT, Encrypted MQTTS (TLS) &amp; Brownout Resilience</h4>
+<h4 id="ver-psc-05">5.14.7. 05 — Optional MQTT, Encrypted MQTTS (TLS) &amp; Brownout Resilience</h4>
 <div class="paragraph">
 <p><strong>TOGAF Domain:</strong> Application &amp; Integration Architecture — asynchronous <code>esp-mqtt</code> messaging, TLS verification, and broker fault tolerance.
 Verifies standalone MQTT-disabled mode, NVS config reload, late broker bring-up, command/state pub-sub, broker brownout recovery, and encrypted MQTTS (<code>8883</code>) with custom CA PEM.</p>
 </div>
 <div class="sect4">
-<h5 id="_ver_mqtt_01_standalone_operation_with_mqtt_disabled_pass">5.13.7.1. VER-MQTT-01: Standalone Operation With MQTT Disabled [PASS]</h5>
+<h5 id="_ver_mqtt_01_standalone_operation_with_mqtt_disabled_pass">5.14.7.1. VER-MQTT-01: Standalone Operation With MQTT Disabled [PASS]</h5>
 <div class="ulist">
 <ul>
 <li>
@@ -3776,7 +4547,7 @@ Verifies standalone MQTT-disabled mode, NVS config reload, late broker bring-up,
 </div>
 </div>
 <div class="sect4">
-<h5 id="_ver_mqtt_02_mqtt_settings_save_clean_reboot_reload_pass">5.13.7.2. VER-MQTT-02: MQTT Settings Save &amp; Clean Reboot Reload [PASS]</h5>
+<h5 id="_ver_mqtt_02_mqtt_settings_save_clean_reboot_reload_pass">5.14.7.2. VER-MQTT-02: MQTT Settings Save &amp; Clean Reboot Reload [PASS]</h5>
 <div class="ulist">
 <ul>
 <li>
@@ -3801,7 +4572,7 @@ Verifies standalone MQTT-disabled mode, NVS config reload, late broker bring-up,
 </div>
 </div>
 <div class="sect4">
-<h5 id="_ver_mqtt_03_plaintext_mqtt_1883_with_broker_started_after_config_pass">5.13.7.3. VER-MQTT-03: Plaintext MQTT (<code>:1883</code>) With Broker Started After Config [PASS]</h5>
+<h5 id="_ver_mqtt_03_plaintext_mqtt_1883_with_broker_started_after_config_pass">5.14.7.3. VER-MQTT-03: Plaintext MQTT (<code>:1883</code>) With Broker Started After Config [PASS]</h5>
 <div class="ulist">
 <ul>
 <li>
@@ -3826,7 +4597,7 @@ Verifies standalone MQTT-disabled mode, NVS config reload, late broker bring-up,
 </div>
 </div>
 <div class="sect4">
-<h5 id="_ver_mqtt_04_plaintext_mqtt_command_execution_state_telemetry_pass">5.13.7.4. VER-MQTT-04: Plaintext MQTT Command Execution &amp; State Telemetry [PASS]</h5>
+<h5 id="_ver_mqtt_04_plaintext_mqtt_command_execution_state_telemetry_pass">5.14.7.4. VER-MQTT-04: Plaintext MQTT Command Execution &amp; State Telemetry [PASS]</h5>
 <div class="ulist">
 <ul>
 <li>
@@ -3851,7 +4622,7 @@ Verifies standalone MQTT-disabled mode, NVS config reload, late broker bring-up,
 </div>
 </div>
 <div class="sect4">
-<h5 id="_ver_mqtt_05_plaintext_mqtt_brownout_zero_reboot_auto_recovery_pass">5.13.7.5. VER-MQTT-05: Plaintext MQTT Brownout &amp; Zero-Reboot Auto-Recovery [PASS]</h5>
+<h5 id="_ver_mqtt_05_plaintext_mqtt_brownout_zero_reboot_auto_recovery_pass">5.14.7.5. VER-MQTT-05: Plaintext MQTT Brownout &amp; Zero-Reboot Auto-Recovery [PASS]</h5>
 <div class="ulist">
 <ul>
 <li>
@@ -3876,7 +4647,7 @@ Verifies standalone MQTT-disabled mode, NVS config reload, late broker bring-up,
 </div>
 </div>
 <div class="sect4">
-<h5 id="_ver_mqtt_06_encrypted_mqtts_8883_custom_ca_pem_tls_brownout_pass">5.13.7.6. VER-MQTT-06: Encrypted MQTTS (<code>:8883</code> + Custom CA PEM) &amp; TLS Brownout [PASS]</h5>
+<h5 id="_ver_mqtt_06_encrypted_mqtts_8883_custom_ca_pem_tls_brownout_pass">5.14.7.6. VER-MQTT-06: Encrypted MQTTS (<code>:8883</code> + Custom CA PEM) &amp; TLS Brownout [PASS]</h5>
 <div class="ulist">
 <ul>
 <li>
@@ -3902,13 +4673,13 @@ Verifies standalone MQTT-disabled mode, NVS config reload, late broker bring-up,
 </div>
 </div>
 <div class="sect3">
-<h4 id="ver-psc-06">5.13.8. 06 — 220VAC Interlock Harness, Motor Bench &amp; Enclosure</h4>
+<h4 id="ver-psc-06">5.14.8. 06 — 220VAC Interlock Harness, Motor Bench &amp; Enclosure</h4>
 <div class="paragraph">
 <p><strong>TOGAF Domain:</strong> Physical &amp; Mechanical Architecture — 220VAC mains safety harness, 60KTYZ motor integration, enclosure mounting, and production hardening.
 Verifies cold interlock continuity, live motor operation, mechanical wall-mount enclosure print, and production credential rotation.</p>
 </div>
 <div class="sect4">
-<h5 id="_ver_hw_01_cold_220vac_interlock_manual_bypass_continuity_skipped">5.13.8.1. VER-HW-01: Cold 220VAC Interlock &amp; Manual Bypass Continuity [SKIPPED]</h5>
+<h5 id="_ver_hw_01_cold_220vac_interlock_manual_bypass_continuity_skipped">5.14.8.1. VER-HW-01: Cold 220VAC Interlock &amp; Manual Bypass Continuity [SKIPPED]</h5>
 <div class="ulist">
 <ul>
 <li>
@@ -3933,7 +4704,7 @@ Verifies cold interlock continuity, live motor operation, mechanical wall-mount 
 </div>
 </div>
 <div class="sect4">
-<h5 id="_ver_hw_02_live_60ktyz_bench_motor_run_direction_inversion_skipped">5.13.8.2. VER-HW-02: Live 60KTYZ Bench Motor Run &amp; Direction Inversion [SKIPPED]</h5>
+<h5 id="_ver_hw_02_live_60ktyz_bench_motor_run_direction_inversion_skipped">5.14.8.2. VER-HW-02: Live 60KTYZ Bench Motor Run &amp; Direction Inversion [SKIPPED]</h5>
 <div class="ulist">
 <ul>
 <li>
@@ -3958,7 +4729,7 @@ Verifies cold interlock continuity, live motor operation, mechanical wall-mount 
 </div>
 </div>
 <div class="sect4">
-<h5 id="_ver_hw_03_final_enclosure_keyhole_wall_mount_skipped">5.13.8.3. VER-HW-03: Final Enclosure Keyhole Wall Mount [SKIPPED]</h5>
+<h5 id="_ver_hw_03_final_enclosure_keyhole_wall_mount_skipped">5.14.8.3. VER-HW-03: Final Enclosure Keyhole Wall Mount [SKIPPED]</h5>
 <div class="ulist">
 <ul>
 <li>
@@ -3983,7 +4754,7 @@ Verifies cold interlock continuity, live motor operation, mechanical wall-mount 
 </div>
 </div>
 <div class="sect4">
-<h5 id="_ver_hw_04_production_credential_rotation_enclosure_qr_label_broker_cutover_skipped">5.13.8.4. VER-HW-04: Production Credential Rotation, Enclosure QR Label &amp; Broker Cutover [SKIPPED]</h5>
+<h5 id="_ver_hw_04_production_credential_rotation_enclosure_qr_label_broker_cutover_skipped">5.14.8.4. VER-HW-04: Production Credential Rotation, Enclosure QR Label &amp; Broker Cutover [SKIPPED]</h5>
 <div class="ulist">
 <ul>
 <li>
@@ -4008,6 +4779,666 @@ Verifies cold interlock continuity, live motor operation, mechanical wall-mount 
 </div>
 </div>
 </div>
+</div>
+<div class="sect2">
+<h3 id="sec-psc-risk-register">5.15. Risk Register</h3>
+<div class="paragraph">
+<p>This register consolidates the technical, safety, security, and operational risks of the single-household projector screen controller and the companion <code>pi-programmer</code> platform into one auditable table.
+It formalizes the hazard thinking that already exists in the <code>CAUTION</code> blocks, the <a href="#sec-psc-contracts">Operating Contracts</a> security posture, and the ADR negative consequences — nothing here introduces new mitigations that are not already implemented or tracked in a verification case.
+Residual scores are the owner&#8217;s deliberate judgement, recorded in the same explicit risk-acceptance style as the contracts: every residual risk below is <strong>accepted by Sean Donnellan (Owner and sole approver)</strong> for this single-household, private-VLAN deployment.</p>
+</div>
+<div class="sect3">
+<h4 id="_method">5.15.1. Method</h4>
+<div class="ulist">
+<ul>
+<li>
+<p><strong>Likelihood (L):</strong> <code>1</code> (rare) to <code>5</code> (almost certain), judged for this installation and usage pattern.</p>
+</li>
+<li>
+<p><strong>Impact (I):</strong> <code>1</code> (negligible) to <code>5</code> (catastrophic — personal injury, fire, or total loss of the served function).</p>
+</li>
+<li>
+<p><strong>Score:</strong> <code>L x I</code> on a 5x5 matrix. Bands: <code>1-4</code> Low, <code>5-9</code> Medium, <code>10-14</code> High, <code>15-25</code> Extreme.</p>
+</li>
+<li>
+<p><strong>Residual:</strong> the band that remains <strong>after</strong> the listed mitigations, together with the acceptance status. A residual of Medium or High is only acceptable because the exposure is one household, one operator, and — for the mains path — work performed strictly cold.</p>
+</li>
+<li>
+<p><strong>Re-evaluation trigger:</strong> any WAN exposure, untrusted guest VLAN placement, distribution outside this household, or a failed <code>VER-HW-01</code> continuity check revokes the affected acceptances and requires a new ADR (mirroring the trigger in the <a href="#sec-psc-contracts">Operating Contracts</a> security posture).</p>
+</li>
+</ul>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_register">5.15.2. Register</h4>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 6.6666%;">
+<col style="width: 20%;">
+<col style="width: 6.6666%;">
+<col style="width: 6.6666%;">
+<col style="width: 6.6666%;">
+<col style="width: 26.6666%;">
+<col style="width: 13.3333%;">
+<col style="width: 13.3337%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">ID</th>
+<th class="tableblock halign-left valign-top">Risk</th>
+<th class="tableblock halign-left valign-top">L</th>
+<th class="tableblock halign-left valign-top">I</th>
+<th class="tableblock halign-left valign-top">Score</th>
+<th class="tableblock halign-left valign-top">Mitigation (existing)</th>
+<th class="tableblock halign-left valign-top">Residual</th>
+<th class="tableblock halign-left valign-top">Linked ADR / REQ / VER</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>RISK-01</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Mains electric shock during installation or maintenance (220/230VAC harness, WAGO splices, enclosure work)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">1</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">5</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">5</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Work strictly cold and unplugged; upstream-fused Schuko feed; enclosure fully closed before energizing; FTDI header never attached with mains connected; qualified electrician required for anyone else; cold continuity check specified (<code>VER-HW-01</code>)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>Medium</strong> — accepted; <code>VER-HW-01</code> not yet executed, so the continuity check is still open</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="#adr-psc-0020">ADR-0020</a>, <code>REQ-SAFE-01</code>, <code>VER-HW-01</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>RISK-02</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Welded or stuck <code>K1</code> power relay leaves the motor circuit live and drives the screen while unattended</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">2</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">4</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">8</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Series interlock <code>K1</code> &#8594; <code>K2</code> plus mechanical lead-screw limit switches as the final backstop; hard energized-time cap in <code>screen-core</code>; GPIO fault latch. Future hardware revision (recorded in the local audit ledger): wire the Up direction through the <code>NO</code> contact of <code>K1</code> so a welded <code>K1</code> fails <strong>up</strong> (cosmetic), not <strong>down</strong> (projector blocked)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>Medium</strong> — accepted until the fail-up wiring revision and the live bench run</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="#adr-psc-0020">ADR-0020</a>, <code>REQ-SAFE-01</code>, <code>REQ-SAFE-07</code>, <code>VER-HW-01</code>, <code>VER-HW-02</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>RISK-03</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Uncontrolled motor run from a firmware fault (panic, hang, runaway timer, failed GPIO write)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">2</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">4</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">8</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Panic hook forces both relay GPIOs <code>LOW</code> before the crash handler; task watchdog (TWDT, 10 s, panic); deterministic <code>screen-core</code> state machine with <code>TRAVEL_MAX_S = 120 s</code> hard energized cap; failed GPIO writes latch motion inhibition and retry Power OFF only; 20/20 host safety tests</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>Low</strong> — accepted; contact-level behavior still depends on <code>VER-HW-02</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="#adr-psc-0020">ADR-0020</a>, <a href="#adr-psc-0040">ADR-0040</a>, <code>REQ-SAFE-03</code>, <code>REQ-SAFE-05</code>, <code>REQ-SAFE-07</code>, <code>VER-CORE-03</code>, <code>VER-CORE-08</code>, <code>VER-CORE-09</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>RISK-04</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Credential compromise over cleartext LAN HTTP (Basic auth on port 80, no CSRF protection, default <code>admin</code>/<code>motor-setup</code> credentials until production cutover)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">3</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">3</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">9</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Explicitly accepted posture for the trusted private VLAN (<code>10.251.2.0/24</code>, no WAN forwarding); constant-time credential comparison; default-credential warning banner; <code>REQ-SEC-04</code> forbids secrets in git; rotation path via <code>/settings</code> and <code>VER-HW-04</code>; re-evaluation trigger on any WAN exposure</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>Medium</strong> — accepted (PoC device, single household); rotates at production cutover</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="#adr-psc-0030">ADR-0030</a>, <code>REQ-SEC-01</code>, <code>REQ-SEC-02</code>, <code>REQ-SEC-04</code>, <code>VER-WIFI-03</code>, <code>VER-HW-04</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>RISK-05</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Rogue or compromised MQTT publisher injecting motor commands on <code>&lt;prefix&gt;/command</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">2</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">4</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">8</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Command validation (canonical tokens only, invalid payloads ignored and logged); optional MQTTS with custom CA PEM and <code>CONFIG_ESP_TLS_INSECURE=n</code>; broker-side ACLs owned by the household operator; all software-issued commands still pass the interlock and timing guards</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>Medium</strong> — accepted on the trusted VLAN; plaintext <code>:1883</code> is the residual exposure</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="#adr-psc-0030">ADR-0030</a>, <code>REQ-FUNC-05</code>, <code>REQ-SEC-03</code>, <code>VER-MQTT-04</code>, <code>VER-MQTT-06</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>RISK-06</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Malicious or defective OTA image brick or misbehave on the ceiling-mounted controller</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">2</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">4</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">8</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">A/B slots with bootloader automatic rollback; <code>mark_running_slot_valid()</code> only after Wi-Fi/AP and HTTP server come up cleanly; authenticated <code>POST /update</code>; <code>flash-ota.sh</code> refuses success without a healthy other slot, confirmed boot, and matching ELF SHA-256. Residual gap: images are not cryptographically signed (no secure boot)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>Low</strong> — accepted for a private build pipeline; signing is an enterprise gate, deliberately not adopted</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="#adr-psc-0050">ADR-0050</a>, <code>REQ-OTA-01</code>, <code>REQ-OTA-02</code>, <code>VER-OTA-03</code>, <code>VER-OTA-04</code>, <code>VER-OTA-07</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>RISK-07</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">NVS corruption or loss on brownout wipes Wi-Fi, credentials, or travel timings</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">2</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">2</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">4</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">ESP-IDF NVS wear-leveling; load falls back to defaults with a logged warning instead of crashing; settings are recoverable via the locked fallback AP or UART0 CLI within the <code>&#8656; 15 min</code> smart-control RTO; <code>factory-reset</code> provides a known-clean baseline</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>Low</strong> — accepted; worst case is a bounded reconfiguration, never a safety event</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="#adr-psc-0030">ADR-0030</a>, <code>REQ-OPS-01</code>, <code>VER-WIFI-01</code>, <code>VER-MQTT-02</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>RISK-08</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Raspberry Pi SD-card corruption on the <code>pi-programmer</code> box (unbounded flash writes, power cuts)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">3</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">2</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">6</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Minimal always-on services (Rust SPARE binary ~1 MiB RAM instead of a web daemon); read-only container rootfs for the portal; on-demand containerized flasher; full re-provision runbook (<code>setup.adoc</code>) and idempotent <code>deploy.sh</code>; bare-Pi mode keeps flashing and SSH shutdown alive without HAT or UPS</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>Medium</strong> — accepted; no automated image backup of the microSD exists</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">pi-programmer ADR-0010, <code>VER-OTA-02</code>, <code>setup.adoc</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>RISK-09</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Lone-operator key-person risk: one owner builds, approves, documents, and remembers everything</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">3</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">3</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">9</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">3+ year rebuildability by design: digest-pinned toolchain container, committed <code>Cargo.lock</code>, versioned release packages with <code>manifest.json</code>, a "3-Year Comeback Runbook", and this documentation set; operating contracts record <strong>why</strong> each acceptance was made</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>Medium</strong> — accepted as a personal-portfolio trade-off; enterprise gate (independent review) deliberately out of scope</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="#adr-psc-0050">ADR-0050</a>, <code>REQ-LTS-01</code>, <code>REQ-BIZ-01</code>, <code>VER-OTA-01</code>, <code>VER-OTA-06</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>RISK-10</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Silent hardware aging: e-paper wear, UPS electrolytic capacitors, relay contact erosion degrade behavior without an error</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">3</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">2</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">6</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Bare-Pi mode keeps the platform useful when the HAT or UPS dies (<code>available:false</code>, not a failed host); missing peripherals never gate health or shutdown; battery thresholds enforce graceful shutdown below <code>30%</code>; relay events are audible/visible; periodic bench re-test is part of the comeback runbook</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>Medium</strong> — accepted; no calendar-based preventive maintenance is scheduled</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">pi-programmer ADR-0010, <a href="#adr-psc-0020">ADR-0020</a>, <code>VER-STAND-05</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>RISK-11</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Physical tampering: unauthorized local actuation via the enclosure, bypass toggles, or the fallback AP</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">2</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">3</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">6</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Fallback AP strictly WPA2-Personal locked (never fails open); AP-mode web access gated by WPA2 association; enclosure side label carries the passphrase for household operators only; <code>SW1 = OFF</code> isolates the motor completely; threat model accepts physical-access attackers as household members</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>Low</strong> — accepted for a private household; a public or semi-public placement revokes this via the re-evaluation trigger</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="#adr-psc-0030">ADR-0030</a>, <code>REQ-SEC-02</code>, <code>VER-STAND-01</code>, <code>VER-CORE-04</code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="sect3">
+<h4 id="_status_summary">5.15.3. Status Summary</h4>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 12.5%;">
+<col style="width: 25%;">
+<col style="width: 62.5%;">
+</colgroup>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Residual</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Count</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">IDs</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Low</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">4</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>RISK-03</code>, <code>RISK-06</code>, <code>RISK-07</code>, <code>RISK-11</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Medium (accepted)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">7</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>RISK-01</code>, <code>RISK-02</code>, <code>RISK-04</code>, <code>RISK-05</code>, <code>RISK-08</code>, <code>RISK-09</code>, <code>RISK-10</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">High / Extreme</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">0</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">— none remain above Medium after mitigation, <strong>provided</strong> the open <code>VER-HW-01</code>/<code>VER-HW-02</code> mains checks pass</p></td>
+</tr>
+</tbody>
+</table>
+<div class="paragraph">
+<p>No risk above Medium is carried.
+The single most important open item is <code>VER-HW-01</code>/<code>VER-HW-02</code>: until the 220VAC harness is commissioned, the physical behavior of the interlock — and therefore the residual of <code>RISK-01</code> and <code>RISK-02</code> — rests on design and host tests alone.</p>
+</div>
+</div>
+</div>
+<div class="sect2">
+<h3 id="sec-psc-arch-eval">5.16. Architecture Evaluation (mini-ATAM)</h3>
+<div class="paragraph">
+<p>The verification matrix (<code>VERIFICATION/</code>) tests that the implementation matches the architecture.
+This document goes one step further and asks whether the <strong>architecture</strong> — the decisions in <code>ADR-0010</code>-<code>ADR-0050</code> — actually addresses the quality attributes the household depends on.
+It follows a compressed, single-evaluator ATAM: a small utility/quality scenario set, a mapping of each scenario to the decisions that serve it, and an explicit trade-off analysis.
+It deliberately reuses scenarios for which the <code>VERIFICATION</code> matrix already holds measured data, so every response measure below is either observed (<code>PASS</code>) or honestly marked uncommissioned (<code>SKIPPED</code>).</p>
+</div>
+<div class="sect3">
+<h4 id="_method_2">5.16.1. Method</h4>
+<div class="ulist">
+<ul>
+<li>
+<p><strong>Scenario-based evaluation</strong> in the spirit of ATAM, scaled down: ten scenarios (five utility, five quality), each written in stimulus &#8594; environment &#8594; measurable-response form.</p>
+</li>
+<li>
+<p><strong>Evidence rule:</strong> a scenario&#8217;s response measure must cite a <code>VER-*</code> case or an explicit operating contract; where no evidence exists, the scenario is marked <code>NOT COMMISSIONED</code> rather than assumed.</p>
+</li>
+<li>
+<p><strong>Output:</strong> a decision mapping, trade-off and sensitivity points, and findings (<code>R1</code>, <code>R2</code>, &#8230;&#8203;) with next steps feeding the <a href="#sec-psc-risk-register">Risk Register</a>.</p>
+</li>
+</ul>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_scenarios">5.16.2. Scenarios</h4>
+<div class="sect4">
+<h5 id="_utility_scenarios_s1_s5">5.16.2.1. Utility scenarios (S1-S5)</h5>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 10%;">
+<col style="width: 40%;">
+<col style="width: 30%;">
+<col style="width: 20%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">ID</th>
+<th class="tableblock halign-left valign-top">Scenario (stimulus &#8594; environment &#8594; response)</th>
+<th class="tableblock halign-left valign-top">Response measure</th>
+<th class="tableblock halign-left valign-top">Evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>S1</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The MQTT broker process is killed while the screen is idle; the household later issues a command under normal LAN operation.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Firmware detects offline in ~1 s, reconnects and re-subscribes within ~7 s, with <strong>zero reboots</strong>; the command executes cleanly.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>VER-MQTT-05</code> <code>PASS</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>S2</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The TLS (<code>:8883</code>) broker is killed mid-session and restarted; an encrypted command follows.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">TLS session re-established in ~6 s with zero reboots; encrypted <code>jog_up</code>/<code>down</code>/<code>stop</code> verified against the custom CA PEM.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>VER-MQTT-06</code> <code>PASS</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>S3</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Mains power is lost mid-travel and restored (household outage or tripped breaker).</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Both relays boot <code>LOW</code>; direction settles <code>&gt;= 100 ms</code> before any energization; no reversal hazard; screen state honest (<code>IDLE</code>-family, never fabricated position).</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>VER-CORE-01</code>, <code>VER-STAND-02</code> <code>PASS</code>; live mid-travel power cut not separately commissioned</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>S4</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The LAN access point drops while the controller is in STA mode.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Non-blocking 2 s link monitor marks <code>wifi</code> false and lights the red LED within one monitor cycle; asynchronous reconnect retried every 10 s; control loop never blocks.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>VER-WIFI-05</code> <code>SKIPPED</code> — <strong>NOT COMMISSIONED</strong> (deliberate AP drop not yet executed live)</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>S5</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Three years later, a replacement board arrives and the firmware must be rebuilt and flashed from archived artifacts.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Digest-pinned <code>idf-rust</code> container with committed <code>Cargo.lock</code> rebuilds with <code>--locked</code>; release tarball + <code>manifest.json</code> tie the binary to its commit; <code>flash-serial.sh</code> flashes <code>firmware-merged.bin</code> at <code>0x0</code>.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>VER-OTA-01</code>, <code>VER-OTA-02</code>, <code>VER-OTA-06</code> <code>PASS</code>; true air-gapped rebuild <code>VER-OTA-05</code> <code>SKIPPED</code> — <strong>NOT COMMISSIONED</strong></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="sect4">
+<h5 id="_quality_scenarios_s6_s10">5.16.2.2. Quality scenarios (S6-S10)</h5>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 10%;">
+<col style="width: 40%;">
+<col style="width: 30%;">
+<col style="width: 20%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">ID</th>
+<th class="tableblock halign-left valign-top">Scenario (stimulus &#8594; environment &#8594; response)</th>
+<th class="tableblock halign-left valign-top">Response measure</th>
+<th class="tableblock halign-left valign-top">Evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>S6</code> (security)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">An unauthenticated HTTP client calls <code>/api/up</code>, <code>/docs</code>, or <code>/update</code> on the LAN; and a brute-force attempt feeds mismatched credentials.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>401</code> on all authenticated routes; only <code>/health</code> is open (read-only); credential comparison runs in constant time (no length- or content-dependent timing).</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>VER-WIFI-03</code>, <code>VER-CORE-04</code> <code>PASS</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>S7</code> (safety)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">A <code>STOP</code> and an opposite-direction command arrive at the exact same tick, or within the 1 s guard window.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Power drops immediately; direction held <code>&gt;= 100 ms</code>; opposite direction never energized before <code>last_power_off_ms + 1100 ms</code>; zero simultaneous Power/Direction flips.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>VER-CORE-06</code>, <code>VER-CORE-07</code> <code>PASS</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>S8</code> (availability/recoverability)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">A defective OTA image is uploaded and panics at boot.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Bootloader rejects the unconfirmed slot and rolls back automatically to the last working slot in ~5 s, without physical access.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>VER-OTA-04</code> <code>PASS</code> (live, deliberate panicking image)</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>S9</code> (safety under abuse)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The same-direction command (<code>up</code> or <code>jog_up</code>) is repeated every few hundred milliseconds, indefinitely.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>energized_since_ms</code> never resets; power drops strictly at the directional cap (<code>up_max_s</code>, bounded by <code>TRAVEL_MAX_S = 120 s</code>).</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>VER-CORE-03</code>, <code>VER-CORE-08</code> <code>PASS</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>S10</code> (modifiability/testability)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">A new command source (new REST endpoint or MQTT alias) is added.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">It enqueues into the shared FIFO without touching <code>crates/screen-core</code>; all interlock invariants re-verified by host <code>cargo test</code> in &lt; 5 s, no hardware needed.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>REQ-TEST-01</code>; <code>VER-CORE-01</code>-<code>VER-CORE-09</code> suite (<code>./scripts/test.sh</code>)</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_decision_mapping">5.16.3. Decision Mapping</h4>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 16.6666%;">
+<col style="width: 50%;">
+<col style="width: 33.3334%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Scenario</th>
+<th class="tableblock halign-left valign-top">Decisions that address it</th>
+<th class="tableblock halign-left valign-top">Where recorded</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>S1</code>, <code>S2</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Reconnect re-subscription + retained state republish; async MQTT task so TLS never blocks <code>STOP</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="#adr-psc-0030">ADR-0030</a>, <a href="#adr-psc-0050">ADR-0050</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>S3</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Boot defaults <code>LOW</code>; <code>100 ms</code> direction settle; commanded-state honesty</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="#adr-psc-0020">ADR-0020</a>, <a href="#adr-psc-0040">ADR-0040</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>S4</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Non-blocking 2 s link monitor, 10 s async reconnect; LED truthfulness</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="#adr-psc-0030">ADR-0030</a> (Wi-Fi recovery), <code>contracts.adoc</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>S5</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Two-crate split; digest-pinned container; versioned release packages; <code>pi-programmer</code> serial path</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="#adr-psc-0010">ADR-0010</a>, <a href="#adr-psc-0050">ADR-0050</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>S6</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Constant-time Basic Auth; unauthenticated <code>/health</code> only; fail-closed WPA2 AP</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="#adr-psc-0030">ADR-0030</a>, <code>contracts.adoc</code> posture</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>S7</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Break-before-make state machine + duplicate GPIO write guard in firmware</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="#adr-psc-0020">ADR-0020</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>S8</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">A/B slots + bootloader rollback gate (<code>mark_running_slot_valid</code> after boot health)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="#adr-psc-0050">ADR-0050</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>S9</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>energized_since_ms</code> ceiling; bounded timer validation</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="#adr-psc-0040">ADR-0040</a></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>S10</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Pure <code>no_std</code> core + firmware shell; shared FIFO contract</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="#adr-psc-0050">ADR-0050</a>, <code>contracts.adoc</code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="sect3">
+<h4 id="_trade_off_and_sensitivity_points">5.16.4. Trade-off and Sensitivity Points</h4>
+<div class="ulist">
+<ul>
+<li>
+<p><strong>AP-mode web access without an extra Basic Auth prompt</strong> — usability (Contingency &#169; recovery for the household) vs. security (anyone with the WPA2 passphrase has full control). Sensitivity: the acceptance collapses the moment the AP passphrase leaks; the enclosure QR label is the deliberate carrier of that risk. (<code>contracts.adoc</code> posture; <code>RISK-04</code>, <code>RISK-11</code>.)</p>
+</li>
+<li>
+<p><strong><code>100 ms</code> power-off / direction-settle delay</strong> — safety (no simultaneous winding energization, no contact bounce through the interlock) vs. responsiveness (STOP-to-stop latency includes a <code>100 ms</code> tail). Sensitivity: shortening this constant shortens every guard but erodes the break-before-make property; it is enforced twice (core + firmware guard) precisely because it is the load-bearing constant. (<code>VER-CORE-01</code>, <code>VER-CORE-06</code>.)</p>
+</li>
+<li>
+<p><strong>In-process single-threaded HTTP server</strong> — simplicity and small footprint vs. request handling blocking the control path. The Wi-Fi RF scan originally blocked the server task; the async scan worker (<code>POST /api/wifi/scan</code> returning <code>202</code>) mitigates the worst case, at the cost of a poll-style API. (<code>VER-WIFI-04</code>; local audit ledger, finding on <code>wifi.scan</code>.)</p>
+</li>
+<li>
+<p><strong>Timing-based travel with zero sensors</strong> — cost/simplicity (no encoder, no mains-level feedback wiring) vs. position honesty (no <code>OPEN</code>/<code>CLOSED</code> or percentage ever reported). Sensitivity: any consumer that assumes percentage position from the MQTT state topic is unsupported by design; <code>REQ-SAFE-08</code> forbids fabricating it. (<code>ADR-0040</code>.)</p>
+</li>
+<li>
+<p><strong>Two-crate split (<code>screen-core</code> / <code>screen-fw</code>)</strong> — testability (safety invariants verified host-side in &lt; 5 s without hardware) vs. build complexity (workspace, crate boundary discipline, Xtensa container only for the firmware crate). Sensitivity: any safety logic that leaks into <code>screen-fw</code> escapes the host test harness and silently re-couples the invariant to hardware. (<code>ADR-0050</code>, <code>REQ-TEST-01</code>.)</p>
+</li>
+</ul>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_findings_and_next_steps">5.16.5. Findings and Next Steps</h4>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 11.1111%;">
+<col style="width: 22.2222%;">
+<col style="width: 44.4444%;">
+<col style="width: 22.2223%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Finding</th>
+<th class="tableblock halign-left valign-top">Severity</th>
+<th class="tableblock halign-left valign-top">Statement</th>
+<th class="tableblock halign-left valign-top">Next step</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>R1</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">High</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The entire physical mains suite (<code>VER-HW-01</code>..<code>04</code>) is <code>SKIPPED</code>; PACE Contingency &#169; and the interlock&#8217;s <strong>physical</strong> behavior rest on design plus host tests only.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Commission the 220VAC harness per the dependency-ordered delivery plan (<code>contracts.adoc</code>) before calling the C tier proven; blocks <code>RISK-01</code>/<code>RISK-02</code> residual confirmation.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>R2</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Medium</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Default credentials (<code>admin</code>/<code>motor-setup</code>) remain installed by intention until first production install; cleartext LAN HTTP accepted.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Execute <code>VER-HW-04</code> rotation and QR labelling at cutover; keep the re-evaluation trigger (WAN/guest VLAN) in force.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>R3</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Medium</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Air-gapped rebuild (<code>VER-OTA-05</code>) and live AP-drop recovery (<code>VER-WIFI-05</code>) are uncommissioned; the 3-year LTS claim is currently proven only for online rebuilds.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Archive Cargo + <code>.embuild</code> caches (or bake an offline OCI builder image) and run the offline rebuild once; execute the deliberate AP-drop test on the bench.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>R4</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Low</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Evaluation is single-evaluator and evidence-driven; scenarios were selected from an existing verification set, which biases coverage toward what was already measured.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Before any external review, add scenarios for the unmeasured corners (mid-travel power cut, relay contact failure, credential brute force over time).</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="sect3">
+<h4 id="_honest_scope_statement">5.16.6. Honest Scope Statement</h4>
+<div class="paragraph">
+<p>This evaluation was performed by a single evaluator — the system&#8217;s author — which is exactly the bias ATAM is designed to remove: no independent review panel challenged the scenario selection, no facilitation with external stakeholders took place, and the quality-attribute utility tree was not prioritized by anyone but the owner.
+The scenario set deliberately leans on existing <code>VERIFICATION</code> evidence, so the evaluation is strongest precisely where the system was already measured and weakest for the <code>SKIPPED</code> corners (<code>S4</code>, <code>S5</code> air-gapped, and all of suite 06).
+It should therefore be read as a structured self-assessment that maps decisions to quality attributes and exposes trade-offs honestly — not as an independent architecture evaluation.
+A future review round with one external reviewer and the uncommissioned scenarios from finding <code>R4</code> would close the largest part of that gap.</p>
+</div>
+</div>
+</div>
+<div class="sect2">
+<h3 id="sec-psc-glossary">5.17. Glossary (Reference Material)</h3>
+<div class="admonitionblock note">
+<table>
+<tr>
+<td class="icon">
+<div class="title">Note</div>
+</td>
+<td class="content">
+<div class="paragraph">
+<p>This page is <strong>reference material</strong>, not architecture.
+It exists so a reviewer or certifier unfamiliar with ESP-IDF, embedded Rust, MQTT, or German household electrics can read the requirements, ADRs, contracts, verification matrix, risk register, and evaluation without outside context.
+Every term below is used somewhere in this repository.</p>
+</div>
+</td>
+</tr>
+</table>
+</div>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 33.3333%;">
+<col style="width: 66.6667%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Term</th>
+<th class="tableblock halign-left valign-top">Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">60KTYZ</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The 220VAC 15 RPM synchronous gear motor that drives the 3 m projector screen; has separate Up and Down phase windings and internal lead-screw limit microswitches.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">A/B OTA</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Over-the-air firmware update into one of two flash slots (<code>ota_0</code>/<code>ota_1</code>): the new image boots from the inactive slot while the previous image stays recoverable.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">ADR</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Architecture Decision Record — a short, numbered document capturing context, options, decision, and consequences of one architecturally significant decision (this repo: <code>ADR-0010</code>-<code>ADR-0050</code>).</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">ATAM / mini-ATAM</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Architecture Trade-off Analysis Method — scenario-based evaluation of how well architectural decisions serve quality attributes; "mini-ATAM" here denotes the compressed single-evaluator variant in <code>architecture-evaluation.adoc</code>.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Basic authentication</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">HTTP authentication where the client sends <code>user:password</code> Base64-encoded in a header; on this device it is compared in constant time, but travels in cleartext on port 80 (accepted posture, see <code>contracts.adoc</code>).</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">CA PEM / CA bundle</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">PEM-encoded certificate authority material. The household broker uses a custom homelab CA loaded from a PEM blob in NVS; alternatively the ESP-IDF public CA bundle can be used for MQTTS server verification.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Captive AP</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">A fallback Wi-Fi access point (<code>motor-setup</code>, <code>192.168.4.1</code>) that, once joined, redirects clients to the device&#8217;s web UI via a UDP DNS intercept — here strictly WPA2-Personal locked, never open.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">E-paper (EPD)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Electrophoretic display (Waveshare 2.13" HAT on the Pi programmer) that retains its image without power — used for status/QR rendering and the shutdown screen.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">ESP32_Relay_AC_X2</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The integrated carrier board (<code>303E32AC210</code>) with an ESP32-WROOM-32E module, onboard mains PSU, and two 220VAC-rated relays hardwired to <code>GPIO 16</code>/<code>GPIO 17</code>; the controller platform for this project.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">ESP-IDF / esp-idf-svc</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Espressif&#8217;s IoT development framework (C SDK, here v5.3) and its Rust binding crate <code>esp-idf-svc</code>, which exposes NVS, Wi-Fi, HTTP server, OTA, and MQTT to Rust on the ESP32.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">esptool / merged image</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Espressif&#8217;s flashing utility; <code>firmware-merged.bin</code> is a single image containing bootloader, partition table, and firmware, flashable at offset <code>0x0</code> in one step (used by <code>pi-flash</code> on the Pi programmer).</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Ferrule (Aderendhülse)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">A crimped metal sleeve on the end of a stranded wire so it can be clamped safely in a screw terminal; mandated for every stranded conductor entering this board&#8217;s PCB terminals (but <strong>not</strong> inside WAGO 221 lever clamps).</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Interlock (series relay)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The wiring scheme where Relay 1 (<code>K1</code>, Power) feeds the common of Relay 2 (<code>K2</code>, Direction), so both motor windings can never energize simultaneously even under a software fault.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Jog</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">A short pulse command (<code>jog_ms</code>, 100-5000 ms) that nudges the screen slightly without running to the end-stop.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">K1 / K2</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The two onboard relays: <code>K1</code> switches mains Power (ON/OFF), <code>K2</code> selects Direction (NC = Up, NO = Down).</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">LWT</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">MQTT Last Will and Testament — a message the broker publishes on the client&#8217;s behalf (<code>&lt;prefix&gt;/availability</code> = <code>offline</code>) if the device disconnects ungracefully.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">mDNS</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Multicast DNS (RFC 6762) — lets the controller advertise <code>projector-screen.local</code> on the LAN; implemented here as a zero-dependency responder in <code>screen-core</code>.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">MoSCoW</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Requirement prioritization scheme: Must / Should / Could / Won&#8217;t; this repository&#8217;s requirement tables use MUST (and occasionally SHOULD) priorities.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">MQTTS</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">MQTT over TLS (port 8883 here), with server verification via custom CA PEM and <code>CONFIG_ESP_TLS_INSECURE=n</code>.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">NVS</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Non-Volatile Storage — ESP-IDF&#8217;s key/value flash store (namespace <code>screen</code>); persists Wi-Fi, credentials, MQTT settings, travel timings, and <code>invert_direction</code> across reboots and OTA updates.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">OTA rollback gate</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE</code>: a new image boots in <code>PENDING_VERIFY</code> and is only marked valid (<code>mark_running_slot_valid()</code>) after Wi-Fi/AP and the HTTP server come up cleanly; otherwise the bootloader rolls back automatically.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">ota_0 / ota_1</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The two 1.92 MB OTA application slots defined in <code>partitions.csv</code> on the 4 MB flash.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">PACE</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Resilience tiering — Primary / Alternate / Contingency / Emergency control paths, each with a defined failure mode it covers (see the PACE table in the READMEs and <code>requirements.adoc</code>).</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Panic hook</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">A Rust panic handler installed before hardware init that forces both relay GPIOs <code>LOW</code> before chaining the default crash behavior, so a panic de-energizes the motor.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">partitions.csv</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The ESP32 flash partition table (here: two OTA slots, NVS at <code>0x9000</code>, 24 KB).</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">REQ / VER ID scheme</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>REQ-&lt;CAT&gt;-nn</code> identifies requirements (categories BIZ, STAND, LTS, OPS, OTA, TEST, REL, SAFE, HW, FUNC, SEC); <code>VER-&lt;SUITE&gt;-nn</code> identifies verification cases (CORE, STAND, WIFI, OTA, MQTT, HW). Every VER case cites its REQ/ADR trace.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">RTO / RPO</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Recovery Time Objective (how long recovery may take) and Recovery Point Objective (acceptable data loss). Here: <code>0 s</code> motion RTO via the manual bypass, <code>&#8656; 15 min</code> smart-control RTO; RPO is irrelevant by design (settings live in NVS, no telemetry store).</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Reversal guard</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The <code>1000 ms</code> dead-time (plus <code>100 ms</code> settle, <code>&gt;= 1100 ms</code> total power-off) enforced before energizing the opposite direction — even across a <code>STOP</code> plus opposite command in the same tick.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">sdkconfig.defaults</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The committed ESP-IDF configuration baseline (e.g. <code>CONFIG_SPIRAM=n</code>, task watchdog enabled, rollback enabled) from which the build config is generated.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Settle time</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The <code>100 ms</code> hold after Power drops <code>LOW</code> before Direction may change (and after a Direction change before Power may rise) — the break-before-make constant of the interlock.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">SSD1306</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The optional 128x64 I2C OLED display (<code>0x3C</code> on <code>GPIO 21</code>/<code>22</code>); probed once at boot and cleanly skipped when absent.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">SW1 / SW2</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The physical 220VAC bypass toggles: maintained <code>SW1</code> (Auto/OFF/Man) and momentary <code>SW2</code> UP)-OFF-(DN; they drive the motor directly with the ESP32 unpowered — the <code>0 s</code> RTO path.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">TWDT</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Task Watchdog Timer (ESP-IDF, here 10 s, panic): the control-loop task registers and resets it, so a hung task reboots the device instead of leaving relays energized.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">UPS / SPARE</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The optional battery backup HAT on the Pi programmer and the canonical cross-Pi service (<code>home/services/spare/</code>) that owns its fuel gauge and enforces graceful shutdown below 30% charge.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">udev</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Linux device-manager rules on the Pi programmer that trigger an e-paper status refresh on USB-serial hotplug events.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">WAF</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Wife/Family Acceptance Factor — the project&#8217;s final acceptance criterion: the household watches a movie on the 3 m screen that goes up and down reliably across all PACE tiers.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">WPA2-Personal</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The Wi-Fi protected-access mode (8-63 character passphrase) enforced on the fallback AP; passphrase validation in <code>screen-core</code> guarantees the AP can never degrade to open.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">WS2812</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The addressable RGB status LED (<code>GPIO 18</code>, RMT-driven) behind the enclosure light pipe — the primary glanceable indicator; the onboard PCB LED mirrors every state when it is absent.</p></td>
+</tr>
+</tbody>
+</table>
 </div>
 </div>
 </div>
@@ -4816,7 +6247,186 @@ All scripts auto-detect Flatpak (<code>flatpak-spawn</code> / <code>host-spawn</
 </div>
 </div>
 <div class="sect1">
-<h2 id="sec-license">8. License</h2>
+<h2 id="_architects_portfolio">8. Architect&#8217;s Portfolio</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>A self-assessment of this repository as one project within a broader professional portfolio: role and scope, decisions owned, reflections, and an evidence index.</p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_portfolio_self_assessment_projector_screen_controller">9. Portfolio Self-Assessment (Projector Screen Controller)</h2>
+<div class="sectionbody">
+<div class="paragraph lead">
+<p>This repository is one project inside a broader personal body of work, written up as evidence for a professional-architecture portfolio review (TOGAF 10 / ISO-IEEE 42010 / iSAQB CPSA-Advanced style).
+It documents a single-household hardware system end to end — requirements, ADRs, operating contracts, schematics, verification evidence, risk register, and architecture evaluation — and this page states the role, the decisions owned, and an honest reflection.</p>
+</div>
+<div class="sect2">
+<h3 id="_role_and_scope">9.1. Role and Scope</h3>
+<div class="ulist">
+<ul>
+<li>
+<p><strong>Role:</strong> Sean Donnellan — owner, architect, sole developer, installer, and approver. All requirements, ADRs, operating contracts, security risk acceptances, and releases in this repository are owned and approved by one person; no external change board applies (<code>projector-screen-controller/requirements.adoc</code>, Deployment Scope section).</p>
+</li>
+<li>
+<p><strong>Scope:</strong> a 3 m motorized projector screen driven by a 220VAC synchronous motor, controlled by a two-crate Rust (<code>esp-idf-svc</code>) firmware on an <code>ESP32_Relay_AC_X2</code> carrier board, plus a companion Raspberry Pi Zero W programmer platform (<code>pi-programmer/</code>).</p>
+</li>
+<li>
+<p><strong>What it is not:</strong> a commercial product, a reusable multi-tenant offering, or a kit. The whole thing is a prototype, never designed as one — but it was deliberately designed to go well <strong>beyond</strong> prototype phase in engineering discipline: pinned toolchain, versioned release provenance, a verification matrix, and documentation that treats the household as the customer.</p>
+</li>
+<li>
+<p><strong>Position in the portfolio:</strong> sibling repositories referenced by the ADRs (<code>wainlux-pi</code>, <code>SPARE</code>, <code>microscope-rs</code>) and the planned relocation of <code>pi-programmer/</code> into a <code>home/platforms/</code> tree show this project as one node in a longer-running personal platform effort. A recertification submission built on this repository should present it as one project among several, not as the whole submission.</p>
+</li>
+</ul>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_project_narrative">9.2. Project Narrative</h3>
+<div class="paragraph">
+<p>The project started as Python on an ESP8266 (NodeMCU v2) with a separate external 2-channel relay module. That draft worked, but it accumulated exactly the defects that now populate the ADR context sections: hardcoded MQTT broker settings, Wi-Fi credentials overwritten on boot, and a settings endpoint that dropped the access point before answering the browser.</p>
+</div>
+<div class="paragraph">
+<p>A cheap replacement board changed the trajectory: the <code>ESP32_Relay_AC_X2</code> integrated carrier board with an onboard mains PSU and two 220VAC relays. Rather than buying a finished Shelly or Sonoff module at a third of the price — an option the market analysis in <code>projector-screen-controller/requirements.adoc</code> evaluates honestly and concedes on pure economics — the point of building it myself was control over the feature set, and the ability to make a 3D-printed housing that matches the projector screen housing aesthetically. That enclosure integration is explicitly <strong>not yet done</strong> (keyhole wall-mount slots remain open work, <code>VER-HW-03</code>).</p>
+</div>
+<div class="paragraph">
+<p>The project also doubles as a test bed for ideas. The most consequential one: this was the first hardware project built by <strong>vibe-coding</strong> Rust on the ESP32, where the old path would have been the Arduino IDE with C++. The bet paid off in a specific, measurable way — the pure <code>no_std</code> core (<code>crates/screen-core</code>) makes every safety invariant testable on the host in seconds, which the verification matrix exploits. Python on the ESP had been tried first and was, honestly, not my cup of tea — but it was worth the attempt for early experiments, and the failure mode of that attempt (three concrete firmware defects) became the requirement fuel for the rewrite.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_reflections_and_lessons_learned">9.3. Reflections and Lessons Learned</h3>
+<div class="ulist">
+<ul>
+<li>
+<p><strong>The hardware decision carried the architecture.</strong> Moving from ESP8266 + external relay to the integrated ESP32 carrier board unlocked native NVS, HTTP server, OTA rollback, and a UART CLI (<a href="#adr-psc-0010">ADR-0010</a>). The lesson: platform selection is an architecture decision, not procurement.</p>
+</li>
+<li>
+<p><strong>Safety belongs in contacts, not just code.</strong> The series <code>K1</code>&#8594;`K2` interlock (<a href="#adr-psc-0020">ADR-0020</a>) was adopted precisely because the software-only interlock of the first draft could never satisfy "even under software fault." The best bug in this project is the one that physically cannot happen.</p>
+</li>
+<li>
+<p><strong>Honesty is a design tool.</strong> Refusing to fabricate screen position (<code>REQ-SAFE-08</code>, <a href="#adr-psc-0040">ADR-0040</a>), marking <code>SKIPPED</code> verification cases instead of quietly dropping them, and conceding in writing that a 20 EUR Shelly wins on economics all made the remaining claims credible. A portfolio that only records wins is a logbook, not evidence.</p>
+</li>
+<li>
+<p><strong>Testability shaped the code, not the other way round.</strong> The two-crate split exists so the interlock invariants run on the host in &lt; 5 s (<a href="#adr-psc-0050">ADR-0050</a>); every later safety test inherited that structure.</p>
+</li>
+<li>
+<p><strong>Documentation debt is risk debt.</strong> The gap between "documented intent" and "commissioned reality" is now explicit — the mains suite (<code>VER-HW-01</code>..<code>04</code>) is still <code>SKIPPED</code>, and the risk register and architecture evaluation both name it as the top open item rather than hiding it.</p>
+</li>
+</ul>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_decisions_owned">9.4. Decisions Owned</h3>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 25%;">
+<col style="width: 75%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">ADR</th>
+<th class="tableblock halign-left valign-top">Decision owned</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="#adr-psc-0010">ADR-0010</a></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>ESP32_Relay_AC_X2</code> integrated carrier board as platform, optional OLED/WS2812 peripherals, merged-image serial flashing path.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="#adr-psc-0020">ADR-0020</a></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Series <code>K1</code> Power &#8594; <code>K2</code> Direction hardware interlock with <code>100 ms</code> settle, <code>1000 ms</code> reversal guard, and the <code>SW1</code>/<code>SW2</code> dead-MCU 220VAC bypass.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="#adr-psc-0030">ADR-0030</a></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Locked WPA2 captive AP bootstrap (<code>motor-setup</code>), authenticated Web UI/REST with unauthenticated <code>/health</code>, NVS configuration store, optional MQTT/MQTTS.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="#adr-psc-0040">ADR-0040</a></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Directional time caps with a hard energized-time ceiling, bounded jog control, and honest commanded-state reporting (no fabricated position).</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="#adr-psc-0050">ADR-0050</a></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Rust (<code>esp-idf-svc</code>) two-crate split, A/B OTA with bootloader rollback gate, MQTTS with custom CA, digest-pinned LTS build container and versioned release packaging.</p></td>
+</tr>
+</tbody>
+</table>
+<div class="paragraph">
+<p>(The companion <code>pi-programmer/</code> platform carries its own ADR-0010, "Bare Raspberry Pi Zero W Programmer Platform".)</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_evidence_index">9.5. Evidence Index</h3>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 25%;">
+<col style="width: 75%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Artifact</th>
+<th class="tableblock halign-left valign-top">Where and what it evidences</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Requirements specification</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>projector-screen-controller/requirements.adoc</code> — numbered, prioritized, verification-linked requirements plus the market trade-off analysis.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Operating contracts</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>projector-screen-controller/contracts.adoc</code> — command priority, health/readiness, API versioning, backup/restore, explicit security posture with owner sign-off, and the dependency-ordered delivery plan.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">ADRs</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>projector-screen-controller/adr/</code> — five accepted decisions, each now with options considered and REQ/VER traces.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Verification matrix</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>projector-screen-controller/VERIFICATION/</code> — 37 cases with a PASS/DEVIATION/SKIPPED/FAILED taxonomy, live-observed measurements, and per-case REQ/ADR citations.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Risk register</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>projector-screen-controller/risk-register.adoc</code> — 11 risks, 5x5 scoring, residual acceptance by the owner, re-evaluation trigger.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Architecture evaluation</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>projector-screen-controller/architecture-evaluation.adoc</code> — mini-ATAM: ten scenarios with measured responses, decision mapping, trade-off and sensitivity points, and a scope statement naming its own bias.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Glossary</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>projector-screen-controller/glossary.adoc</code> — reference material for reviewers unfamiliar with ESP-IDF, MQTT, or German household electrics.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Engineering-judgement ledger</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>FINDINGS.adoc</code> (repository working copy, intentionally untracked) — a code-audit ledger with ten findings, per-finding dispositions (fixed / accepted / noted) in the owner&#8217;s voice; the strongest single exhibit of engineering judgement in the project.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Threat model</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>projector-screen-controller/threat-model.adoc</code> — six trust boundaries, four attacker personas, 19-row STRIDE-per-boundary table, four leading scenarios (setup-phase AP credentials, cleartext UI transport, serial-derived credentials, UI attack surface) with the recommended serial-derived-credential and factory-reset contract extension marked NOT-YET-IMPLEMENTED, and a residual-risk summary tied to the <code>contracts.adoc</code> acceptances.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="sect2">
+<h3 id="_what_i_would_do_differently">9.6. What I Would Do Differently</h3>
+<div class="ulist">
+<ul>
+<li>
+<p><strong>Sketch the state machine before wiring.</strong> The interlock timing constants (<code>100 ms</code> settle, <code>1000 ms</code> reversal guard) were correct on paper before the first relay click only because the earlier draft had already burned the lesson; the sequence should have been state machine &#8594; host tests &#8594; schematic &#8594; solder, every time.</p>
+</li>
+<li>
+<p><strong>Budget for credential hygiene and labelling from day one.</strong> Serial-derived or label-printed credentials (the enclosure QR tag, the rotated AP passphrase) arrived late in the design; provisioning and the Niimbot-style label workflow should have been a line item in the first hardware order, not a Step 7 afterthought.</p>
+</li>
+<li>
+<p><strong>Commission the mains suite before calling PACE Contingency &#169; proven.</strong> The <code>SW1</code>/<code>SW2</code> bypass and the live interlock behavior are the system&#8217;s core safety claim, and their verification cases (<code>VER-HW-01</code>/<code>VER-HW-02</code>) are still <code>SKIPPED</code>. A certifier — and a household — should not be asked to trust a safety argument whose physical half is untested.</p>
+</li>
+</ul>
+</div>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="sec-license">10. License</h2>
 <div class="sectionbody">
 <div class="literalblock">
 <div class="content">
@@ -4848,7 +6458,7 @@ SOFTWARE.</pre>
 </div>
 <div id="footer">
 <div id="footer-text">
-Last updated 2026-12-14 13:14:31 UTC
+Last updated 2026-12-14 17:31:08 UTC
 </div>
 </div>
 </body>

@@ -1,0 +1,64 @@
+= Portfolio Self-Assessment (Projector Screen Controller)
+
+[.lead]
+This repository is one project inside a broader personal body of work, written up as evidence for a professional-architecture portfolio review (TOGAF 10 / ISO-IEEE 42010 / iSAQB CPSA-Advanced style).
+It documents a single-household hardware system end to end — requirements, ADRs, operating contracts, schematics, verification evidence, risk register, and architecture evaluation — and this page states the role, the decisions owned, and an honest reflection.
+
+== Role and Scope
+
+* *Role:* Sean Donnellan — owner, architect, sole developer, installer, and approver. All requirements, ADRs, operating contracts, security risk acceptances, and releases in this repository are owned and approved by one person; no external change board applies (`projector-screen-controller/requirements.adoc`, Deployment Scope section).
+* *Scope:* a 3 m motorized projector screen driven by a 220VAC synchronous motor, controlled by a two-crate Rust (`esp-idf-svc`) firmware on an `ESP32_Relay_AC_X2` carrier board, plus a companion Raspberry Pi Zero W programmer platform (`pi-programmer/`).
+* *What it is not:* a commercial product, a reusable multi-tenant offering, or a kit. The whole thing is a prototype, never designed as one — but it was deliberately designed to go well *beyond* prototype phase in engineering discipline: pinned toolchain, versioned release provenance, a verification matrix, and documentation that treats the household as the customer.
+* *Position in the portfolio:* sibling repositories referenced by the ADRs (`wainlux-pi`, `SPARE`, `microscope-rs`) and the planned relocation of `pi-programmer/` into a `home/platforms/` tree show this project as one node in a longer-running personal platform effort. A recertification submission built on this repository should present it as one project among several, not as the whole submission.
+
+== Project Narrative
+
+The project started as Python on an ESP8266 (NodeMCU v2) with a separate external 2-channel relay module. That draft worked, but it accumulated exactly the defects that now populate the ADR context sections: hardcoded MQTT broker settings, Wi-Fi credentials overwritten on boot, and a settings endpoint that dropped the access point before answering the browser.
+
+A cheap replacement board changed the trajectory: the `ESP32_Relay_AC_X2` integrated carrier board with an onboard mains PSU and two 220VAC relays. Rather than buying a finished Shelly or Sonoff module at a third of the price — an option the market analysis in `projector-screen-controller/requirements.adoc` evaluates honestly and concedes on pure economics — the point of building it myself was control over the feature set, and the ability to make a 3D-printed housing that matches the projector screen housing aesthetically. That enclosure integration is explicitly *not yet done* (keyhole wall-mount slots remain open work, `VER-HW-03`).
+
+The project also doubles as a test bed for ideas. The most consequential one: this was the first hardware project built by *vibe-coding* Rust on the ESP32, where the old path would have been the Arduino IDE with C++. The bet paid off in a specific, measurable way — the pure `no_std` core (`crates/screen-core`) makes every safety invariant testable on the host in seconds, which the verification matrix exploits. Python on the ESP had been tried first and was, honestly, not my cup of tea — but it was worth the attempt for early experiments, and the failure mode of that attempt (three concrete firmware defects) became the requirement fuel for the rewrite.
+
+== Reflections and Lessons Learned
+
+* *The hardware decision carried the architecture.* Moving from ESP8266 + external relay to the integrated ESP32 carrier board unlocked native NVS, HTTP server, OTA rollback, and a UART CLI (<<adr-psc-0010,ADR-0010>>). The lesson: platform selection is an architecture decision, not procurement.
+* *Safety belongs in contacts, not just code.* The series `K1`->`K2` interlock (<<adr-psc-0020,ADR-0020>>) was adopted precisely because the software-only interlock of the first draft could never satisfy "even under software fault." The best bug in this project is the one that physically cannot happen.
+* *Honesty is a design tool.* Refusing to fabricate screen position (`REQ-SAFE-08`, <<adr-psc-0040,ADR-0040>>), marking `SKIPPED` verification cases instead of quietly dropping them, and conceding in writing that a 20 EUR Shelly wins on economics all made the remaining claims credible. A portfolio that only records wins is a logbook, not evidence.
+* *Testability shaped the code, not the other way round.* The two-crate split exists so the interlock invariants run on the host in < 5 s (<<adr-psc-0050,ADR-0050>>); every later safety test inherited that structure.
+* *Documentation debt is risk debt.* The gap between "documented intent" and "commissioned reality" is now explicit — the mains suite (`VER-HW-01`..`04`) is still `SKIPPED`, and the risk register and architecture evaluation both name it as the top open item rather than hiding it.
+
+== Decisions Owned
+
+[%header,cols="1,3"]
+|===
+| ADR | Decision owned
+| <<adr-psc-0010,ADR-0010>> | `ESP32_Relay_AC_X2` integrated carrier board as platform, optional OLED/WS2812 peripherals, merged-image serial flashing path.
+| <<adr-psc-0020,ADR-0020>> | Series `K1` Power -> `K2` Direction hardware interlock with `100 ms` settle, `1000 ms` reversal guard, and the `SW1`/`SW2` dead-MCU 220VAC bypass.
+| <<adr-psc-0030,ADR-0030>> | Locked WPA2 captive AP bootstrap (`motor-setup`), authenticated Web UI/REST with unauthenticated `/health`, NVS configuration store, optional MQTT/MQTTS.
+| <<adr-psc-0040,ADR-0040>> | Directional time caps with a hard energized-time ceiling, bounded jog control, and honest commanded-state reporting (no fabricated position).
+| <<adr-psc-0050,ADR-0050>> | Rust (`esp-idf-svc`) two-crate split, A/B OTA with bootloader rollback gate, MQTTS with custom CA, digest-pinned LTS build container and versioned release packaging.
+|===
+
+(The companion `pi-programmer/` platform carries its own ADR-0010, "Bare Raspberry Pi Zero W Programmer Platform".)
+
+== Evidence Index
+
+[%header,cols="1,3"]
+|===
+| Artifact | Where and what it evidences
+| Requirements specification | `projector-screen-controller/requirements.adoc` — numbered, prioritized, verification-linked requirements plus the market trade-off analysis.
+| Operating contracts | `projector-screen-controller/contracts.adoc` — command priority, health/readiness, API versioning, backup/restore, explicit security posture with owner sign-off, and the dependency-ordered delivery plan.
+| ADRs | `projector-screen-controller/adr/` — five accepted decisions, each now with options considered and REQ/VER traces.
+| Verification matrix | `projector-screen-controller/VERIFICATION/` — 37 cases with a PASS/DEVIATION/SKIPPED/FAILED taxonomy, live-observed measurements, and per-case REQ/ADR citations.
+| Risk register | `projector-screen-controller/risk-register.adoc` — 11 risks, 5x5 scoring, residual acceptance by the owner, re-evaluation trigger.
+| Architecture evaluation | `projector-screen-controller/architecture-evaluation.adoc` — mini-ATAM: ten scenarios with measured responses, decision mapping, trade-off and sensitivity points, and a scope statement naming its own bias.
+| Glossary | `projector-screen-controller/glossary.adoc` — reference material for reviewers unfamiliar with ESP-IDF, MQTT, or German household electrics.
+| Engineering-judgement ledger | `FINDINGS.adoc` (repository working copy, intentionally untracked) — a code-audit ledger with ten findings, per-finding dispositions (fixed / accepted / noted) in the owner's voice; the strongest single exhibit of engineering judgement in the project.
+| Threat model | `projector-screen-controller/threat-model.adoc` — six trust boundaries, four attacker personas, 19-row STRIDE-per-boundary table, four leading scenarios (setup-phase AP credentials, cleartext UI transport, serial-derived credentials, UI attack surface) with the recommended serial-derived-credential and factory-reset contract extension marked NOT-YET-IMPLEMENTED, and a residual-risk summary tied to the `contracts.adoc` acceptances.
+|===
+
+== What I Would Do Differently
+
+* *Sketch the state machine before wiring.* The interlock timing constants (`100 ms` settle, `1000 ms` reversal guard) were correct on paper before the first relay click only because the earlier draft had already burned the lesson; the sequence should have been state machine -> host tests -> schematic -> solder, every time.
+* *Budget for credential hygiene and labelling from day one.* Serial-derived or label-printed credentials (the enclosure QR tag, the rotated AP passphrase) arrived late in the design; provisioning and the Niimbot-style label workflow should have been a line item in the first hardware order, not a Step 7 afterthought.
+* *Commission the mains suite before calling PACE Contingency (C) proven.* The `SW1`/`SW2` bypass and the live interlock behavior are the system's core safety claim, and their verification cases (`VER-HW-01`/`VER-HW-02`) are still `SKIPPED`. A certifier — and a household — should not be asked to trust a safety argument whose physical half is untested.

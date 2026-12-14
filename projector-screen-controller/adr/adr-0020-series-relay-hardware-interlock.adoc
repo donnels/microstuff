@@ -20,6 +20,13 @@ The enclosure specification in `openscad-examples/openscad/house-projector-contr
 
 During physical installation, the two 220V motor direction wires connected to Relay 2 `NC` and `NO` may end up swapped relative to screen Up and Down.
 
+== Options Considered
+
+* *One relay per winding with a software-only interlock* — rejected: this was the earlier ESP8266 wiring; a single firmware bug, boot glitch, or stuck task can energize both 220VAC windings at once, violating `REQ-SAFE-01` ("even under software fault").
+* *Dual-coil latching relay for direction* — rejected: a latching relay holds its contact position through power loss, defeating the fail-safe of both relays resting `LOW` at boot (`REQ-SAFE-02`) and complicating the manual-bypass handover.
+* *Solid-state motor driver / H-bridge IC* — rejected: H-bridge topologies are DC technology; switching two 220VAC synchronous-motor windings requires mechanically rated mains relays, and a solid-state stage would add heat, cost, and a failure mode with no simple manual bypass.
+* *Series `K1` Power → `K2` Direction relays with hardware settle times* — chosen: simultaneous winding energization becomes physically impossible at the contact level, software only ever selects one direction, and the `SW1`/`SW2` toggles splice into the same series chain to form the `0 s` RTO manual bypass (`REQ-STAND-04`).
+
 == Decision
 
 Implement the series Power + Direction relay model in a non-blocking state machine:
@@ -47,3 +54,15 @@ image::circuit-220v-motor.png[220VAC series relay hardware interlock and manual 
 
 * Relay 2 clicks once to select direction before Relay 1 applies power, and returns to `LOW` 100 ms after Relay 1 cuts power.
 * Manual toggle operation is invisible to the ESP32.
+
+== Traces
+
+[%header,cols="1,3"]
+|===
+| Aspect | Identifiers
+| Supports | `REQ-SAFE-01`, `REQ-SAFE-03`, `REQ-SAFE-04`, `REQ-SAFE-06`, `REQ-STAND-04`, `REQ-REL-01`, `REQ-HW-02`
+| Verified by | `VER-CORE-01`, `VER-CORE-02`, `VER-CORE-06`, `VER-CORE-07`, `VER-CORE-09`
+| Operating contract | Hardware Safety Invariants (Non-Overridable) section (`contracts.adoc`)
+| Open verification | `VER-HW-01`, `VER-HW-02` — `SKIPPED` until the 220VAC harness is wired; the interlock's physical behavior is therefore not yet commissioned
+| Risk register | `RISK-01`, `RISK-02`, `RISK-03` (`risk-register.adoc`)
+|===

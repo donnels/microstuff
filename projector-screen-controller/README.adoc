@@ -203,6 +203,14 @@ include::requirements.adoc[leveloffset=+1]
 
 include::contracts.adoc[leveloffset=+1]
 
+include::threat-model.adoc[leveloffset=+1]
+
 include::adr/README.adoc[leveloffset=+1]
 
 include::VERIFICATION/README.adoc[leveloffset=+1]
+
+include::risk-register.adoc[leveloffset=+1]
+
+include::architecture-evaluation.adoc[leveloffset=+1]
+
+include::glossary.adoc[leveloffset=+1]

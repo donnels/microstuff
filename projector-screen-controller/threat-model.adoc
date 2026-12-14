@@ -1,0 +1,148 @@
+[[sec-psc-threat-model]]
+= Threat Model (STRIDE per Trust Boundary)
+ifndef::bookflag[]
+:toc: right
+:toclevels: 3
+:imagesdir: images
+endif::bookflag[]
+
+This document is a security-architecture record for the single-household `ESP32_Relay_AC_X2` deployment, derived from the December security audit of `screen-core`/`screen-fw` and the owner's enumeration of four leading threat threads (T1–T4).
+It does not replace <<sec-psc-requirements,Requirements>> or <<sec-psc-contracts,Operating Contracts>>; it maps attacker capability to existing controls and names what remains open.
+Mains electrical safety is out of scope here — it is owned by <<adr-psc-0020,ADR-0020>>, the series-relay hardware interlock, and the physical bypass (`SW1`/`SW2`), which no software threat in this model can defeat.
+We do not re-litigate risks the owner has already accepted; the residual-risk summary references the contract acceptances as recorded.
+
+== Scope and Assumptions
+
+* *In scope:* `crates/screen-core` and `crates/screen-fw` (HTTP server, fallback AP, Wi-Fi STA, MQTT client, UART CLI, OTA A/B slots, NVS configuration), the `motor-setup` bootstrap radio, the enclosure, and the build/release supply chain (`scripts/toolchain.env`, `--locked` builds, release tarball, OTA image).
+* *Deployment assumptions:* trusted private household VLAN `10.251.2.0/24`, no WAN port forwarding; one owner (Sean Donnellan) who is also the sole approver of every acceptance below; enclosure mounted out of casual reach but not theft-proof; `SW1`/`SW2` manual bypass carries screen motion even with the ESP32 dead or compromised.
+* *Method:* each of the six boundaries below is walked through STRIDE (Spoofing, Tampering, Repudiation, Information disclosure, Denial of service, Elevation of privilege); every row carries the existing control, an explicit disposition (control in place / accepted / residual / accepted design property), and a pointer into the requirements, ADRs, verification records, or the audit. "Accepted design property" marks behavior we defend as intended, not a defect; "Residual" marks real exposure we intend to reduce; "Accepted" marks exposure the owner has chosen to keep.
+* *Out of scope:* the `pi-programmer` companion trust domain (portal shutdown QR token, sudoers grant) — a separate repository with its own acceptance record, cross-referenced only where a boundary meets it; enterprise multi-tenant readiness (see the Enterprise Readiness Gap in <<sec-psc-contracts,Operating Contracts>>); physical mains hazards.
+
+== Assets and Trust Boundaries
+
+[%header,cols="1,3,3"]
+|===
+| Boundary | Interfaces | Assets at stake
+| *B1 — LAN/HTTP* | Port 80 in STA mode: `/health` (unauthenticated), `/api/*` control and settings, `/docs`/`/swagger`/`/openapi.json`, `/update` OTA upload; HTTP Basic auth (constant-time compare) | Motor command authority, Wi-Fi/MQTT credentials, firmware image integrity, network topology disclosure
+| *B2 — Fallback AP radio* | `motor-setup` WPA2-Personal AP on `192.168.4.1` (AP+STA mixed), captive-portal DNS, Web UI without a second Basic-auth prompt | Bootstrap-path control: whoever associates can drive the motor and read/set every NVS setting
+| *B3 — MQTT broker edge* | `<prefix>/command`, `<prefix>/state`, `<prefix>/status`, `<prefix>/availability`; MQTTS `:8883` with CA PEM verification (`CONFIG_ESP_TLS_INSECURE=n`), username/password only | Command injection into the same FIFO as HTTP; retained state integrity; broker credential confidentiality
+| *B4 — UART* | UART0 CLI `115200 8N1` (bench/headless recovery): config read/write, `factory-reset`, motor commands | Full configuration read/write; the recovery path of last resort; no authentication by design (physical access domain)
+| *B5 — Physical/enclosure* | Flash chip (esptool), eFuse/MAC identity, enclosure label, `IO0` button (tap = STOP, 5 s hold = Wi-Fi wipe) | All NVS secrets (Wi-Fi, Web, MQTT, CA PEM); device identity; availability of the software control path
+| *B6 — Supply chain* | Pinned `idf-rust` container digest, committed `Cargo.lock`, `package-release.sh` tarball + `manifest.json`, OTA upload path | Firmware provenance; a malicious image is a full-device compromise with 220 VAC relays attached
+|===
+
+== Attacker Personas
+
+* *P1 — Radio-range stranger.* Anyone within 2.4 GHz range of the house. No LAN credentials. Can observe probe/association traffic, run evil-twin or deauth attacks, and attempt association to `motor-setup` during or after bootstrap.
+* *P2 — LAN guest / compromised household device.* Any device on the household VLAN (guest phone, smart-TV malware). Holds an IP, can scan port 80, replay recorded requests, and attack the Web UI and its browser session.
+* *P3 — Physical possessor.* A person with the device in hand, however briefly: bench access, enclosure opened, USB/UART reachable. Includes the household operator (benign, uses the label) and a thief (hostile).
+* *P4 — Compromised broker client.* Any process holding valid homelab MQTT credentials (another household automation, a hijacked client). Can publish to `<prefix>/command` exactly as the legitimate integrations do.
+* *Persona overlap note.* These personas compound: a P1 evil twin that harvests the household Wi-Fi password upgrades into P2; a P2-stolen device becomes P3 when it reaches a bench; P4 is frequently just P2 with a broker credential harvested from another household appliance. The controls below therefore prefer designs that break the upgrade chain (per-device secrets, label verification) over designs that assume each persona arrives alone.
+
+== STRIDE per Trust Boundary
+
+[%header,cols="3,1,3,2,2"]
+|===
+| Threat | STRIDE | Existing control | Disposition | Reference
+| Cleartext LAN HTTP allows credential capture and command replay on the wire | I / T | Explicit owner acceptance for trusted VLAN; constant-time Basic auth compare prevents timing oracles | *Accepted* | Contracts: Explicit Security Posture #2; `REQ-SEC-01`
+| Unauthenticated `/health` discloses fault/OTA/slot state and `firmware_sha256` | I | Read-only, no control fields; deliberate liveness-probe design | *Accepted* | Contracts: Health vs Readiness
+| CSRF from a malicious same-LAN browser page driving `/api/up` (Basic auth is ambient) | T | No CSRF token; Basic-auth browser prompts make drive-by POSTs plausible on the VLAN | *Accepted, owner-enumerated* | Residual risk table
+| Online brute force of the Basic credential; no rate limit or lockout | S | Constant-time compare only; trusted-VLAN assumption; warning banner until rotated (`REQ-SEC-02`) | *Accepted, owner-enumerated* | `REQ-SEC-01/02`
+| OTA upload abuse: authenticated on B1 but reachable unauthenticated-adjacent in AP mode (B2 omits Basic auth by contract), so AP association equals firmware-write capability | T | WPA2-locked AP, credential on label; A/B rollback bootloader reverts a crashing image | *Accepted, owner-enumerated* | Contracts: Recovery resets; `VER-OTA-02..04`
+| AP passphrase is a shared default (`motor-setup` PoC constant) until production rotation | S | Fail-closed WPA2 enforced (`8..63` in NVS, never open); rotation gate in delivery plan step 7 | *Accepted pending rotation* | `REQ-STAND-01`, `REQ-SEC-02`; T1 below
+| Captive-portal DNS (B2) answers every A query with `192.168.4.1`, so an associated client is steered to the device portal regardless of typed URL | S / I | Deliberate usability behavior of `spawn_captive_dns`; scoped to AP-association clients | *Accepted design property* | December audit (captive DNS)
+| Evil-twin `motor-setup` during bootstrap harvests the Wi-Fi password the user types | S | None today (SSID/passphrase are owner-chosen, predictable) | *Residual* | T1 below
+| STA-mode deauth + evil-twin of the home SSID captures the household Wi-Fi passphrase on reconnect attempts | S | ESP-IDF station retries are stock behavior; no WPA3 | *Residual* | Additional threats
+| MQTT: any broker client can publish motor commands; no client certificates; no nonce/freshness, so recorded `<prefix>/command` messages replay indefinitely | S / T | TLS server-auth to broker; payload validation; the motor state machine (reversal guard, 100 ms settle, energized-time cap) bounds physical effect of any command source | *Accepted, owner-enumerated* | `REQ-SEC-03`; `ADR-0040`
+| MQTT credential theft (cleartext on B3 only if TLS disabled; NVS extraction on B5) | I | MQTTS with CA PEM by default posture; NVS plaintext (no flash encryption) | *Residual* | Additional threats (NVS)
+| UART CLI grants config read/write and `factory-reset` with no authentication | E / S | Physical-access-by-design; enclosure screws are the control | *Accepted design property* | Contracts: Recovery resets
+| NVS physical extraction via esptool yields Wi-Fi password, Web/MQTT credentials, CA PEM | I | No `CONFIG_ESP_FLASH_ENCRYPTION`, no readout protection | *Residual, hardening option* | Additional threats (NVS)
+| `IO0` 5 s hold wipes Wi-Fi and re-opens the bootstrap AP — availability attack by any passer-by with 5 seconds | D | None (deliberate recovery feature) | *Accepted, owner-enumerated* | Contracts: Recovery resets
+| Enclosure label possession equals credential possession (AP key, and Web password under T3) | I | Label is the sanctioned recovery medium; loss procedure = rotate from Settings or UART | *Accepted design property* | Contracts: Credential ownership; T3 below
+| Repudiation: no per-source audit log ties a motor command to HTTP/MQTT/UART origin | R | `last_event` records the latest command only; syslog-free appliance by design | *Accepted* | Contracts: Command Priority (single FIFO)
+| mDNS responder discloses `projector-screen.local` + `_http._tcp` and the device IP to the LAN | I | LAN-only scope; no serial-number or credential fields in TXT | *Accepted* | `VER-WIFI` mDNS tests
+| Swagger/OpenAPI surface exposes the full API map to any credential holder | I | `/docs`, `/swagger`, `/openapi.json` already require Basic auth (`REQ-SEC-01`) | *Residual, toggle proposed* | T4 below
+| Supply chain: tampered toolchain, dependency, or release artifact | T | Digest-pinned `idf-rust` image, `--locked` builds, `manifest.json` in release tarball | *Control in place* | Contracts: Supported Hardware table; `VER-OTA-05`
+| Panic/wedge of the control loop leaving relays energized | D / T | Panic hook forces GPIO 16/17 LOW before any hardware init; task watchdog (10 s, panic-on-expiry) on the control loop; GPIO-error fault latch | *Control in place (audit S1/S2)* | December audit; `ADR-0020`
+|===
+
+== Leading Threat Scenarios (Owner Enumeration)
+
+=== T1 — Setup-Phase Fallback AP
+
+*Scenario.* During bootstrap the device serves `motor-setup` (WPA2, currently a shared constant on the PoC unit). A radio-range stranger (P1) who guesses or previously recorded the default passphrase associates and holds the same authority as the household operator in AP mode, where HTTP Basic auth is deliberately omitted for Contingency-tier usability.
+
+*Accepted design property (not a vulnerability).* Physical access grants access. An operator holding the enclosure label can recover the screen while passers-by cannot associate. We accept that whoever can read the label can use the device; the enclosure, not cryptography, is the boundary of trust at this tier.
+
+*Recommended controls — NOT YET IMPLEMENTED.*
+
+. *Serial-derived setup credentials.* Derive both the AP passphrase and the Web UI credential from the device serial number (eFuse/MAC as the entropy source) at factory-reset/bootstrap time, and print them on the enclosure label with the Wi-Fi QR. This replaces the shared `motor-setup` passphrase constant with a per-device value an attacker cannot know without reading the label (or the efuse via B5). Derivation must be deterministic per device (same value restored by every factory reset, so the label never stales) and never shared across boards — one label per enclosure, printed at cutover and verified against `VER-HW-04`.
+. *Factory-reset contract extension.* The `IO0` 5 s hold (today: Wi-Fi wipe only) and the UART `factory-reset` must restore *serial-derived defaults*, never a shared constant. This makes "factory fresh" and "factory secure" the same operation.
+. *Label allows verification.* Because the genuine AP's passphrase is printed on the enclosure, the operator can verify they joined the real device before typing anything secret into it.
+
+*Residual risks, explicitly retained.*
+
+* *Partial identity broadcast.* The device has no BLE, but the AP SSID and station probe behavior leak a serial-adjacent identity to any listener; a serial-derived SSID-adjacent value is guessable from an observed probe burst if the derivation is deterministic. Mitigation: keep the SSID fixed (`motor-setup`) and put entropy only in the passphrase, accepting that the device is identifiable but not joinable.
+* *Evil-twin phishing.* A P1 attacker can spoof `motor-setup` during setup and phish the household Wi-Fi password the user types into the captive form. The serial-derived passphrase is the primary mitigation: the evil twin cannot match the printed passphrase, so the join fails visibly and the label-versus-antenna check exposes the spoof. Residual: a user who ignores the failure and re-enters the household Wi-Fi password into the impostor portal still loses that password; the setup form should warn to compare the entered AP key against the label first.
+
+=== T2 — Cleartext UI Transport on the LAN
+
+*Scenario.* P2 on the VLAN passively captures Basic-auth credentials or actively replays recorded control requests against port 80. The owner asks: "HTTPS would solve that?"
+
+*Honest answer.* Yes — for passive capture and active on-path manipulation on the wire, TLS removes both. It does *not* address CSRF (a malicious same-LAN browser page the operator visits attacks the session from inside the browser; TLS is irrelevant there, and it stays accepted risk material below), and it does not help the AP/offline tier, where no CA validation experience exists at all.
+
+*Trade-offs we document rather than dismiss.*
+
+. *Homelab-CA HTTPS (recommended option).* The project already carries custom-CA machinery for MQTTS (`REQ-SEC-03`: CA PEM in NVS, verified, insecure-skip disabled). Extending it to serve HTTPS with a per-device certificate issued from the same homelab CA is incremental firmware work. Cost: browsers warn on every untrusted-device visit unless the homelab CA is installed on each family phone/laptop — an owner-managed provisioning step. Benefit: MQTTS and HTTPS share one trust anchor and one rotation story.
+. *Self-signed per-device certificates (rejected).* Every visit becomes a click-through warning. We judge this worse than HTTP for this household: it trains operators to click through TLS errors, degrading their judgment on every other device they own.
+. *Reverse-proxy TLS on the broker host (out of scope).* Terminating TLS on the homelab box preserves appliance simplicity but splits the trust boundary across two devices and adds a proxy dependency to the Contingency tier. Not adopted for an appliance whose contract is to run standalone.
+
+*Recommendation.* Keep HTTP on the AP/offline tier (B2) — the WPA2 association plus label-verified passphrase is the transport control there. Optionally enable HTTPS in STA mode only, reusing the existing custom-CA machinery per (a). Basic auth over TLS behaves unchanged (the `Authorization` header is protected by the channel); under the current acceptance it is the cleartext header that defines the exposure. HTTPS, when adopted, must be recorded as a `1.x` additive change to the API compatibility contract.
+
+=== T3 — Web UI Credentials
+
+*Scenario.* Same persona and path as T1/T2, targeting the `admin:start` PoC credential class: a shared, guessable default that survives until someone rotates it.
+
+*Recommended controls — NOT YET IMPLEMENTED.*
+
+. *Serial-seeded random Web UI password*, generated with the same derivation as T1, printed on the same enclosure label, restored by factory reset. The label then carries the complete minimal recovery set: AP SSID/passphrase and Web user/password.
+. *Rotation path.* The Settings page already supports credential rotation and the firmware shows a warning banner while a default password is unrotated (`REQ-SEC-02`). Rotation overrides the label: once rotated, the label value is dead and the personal password manager is authoritative, matching the credential-ownership rule in <<sec-psc-contracts,Operating Contracts>>. We should print the *initial* value in a subdued "initial — rotated on <date>?" annotation style so an old label can never silently re-authorize.
+
+=== T4 — Swagger / OpenAPI Attack Surface
+
+*Scenario.* P2 enumerates the full API surface from `/docs`, `/swagger`, and `/openapi.json` to plan targeted abuse.
+
+*Current fact (honest correction).* These routes are *not* unauthenticated today: `REQ-SEC-01` requires and the firmware enforces constant-time Basic auth on `/docs`, `/swagger`, and `/openapi.json`. The real residual is *information disclosure to any credential holder* — household members and guests — and the offline OpenAPI bundle removes even the trivial obstacle of guessing paths.
+
+*Recommended control — NOT YET IMPLEMENTED.* A build/config flag that serves Swagger only when enabled: default *ON* for dev/bench builds, *OFF* recommended in the operating contract for the wall-mounted production unit. The spec remains available offline in the release tarball (`openapi.rs` is compiled in), so disabling the endpoint costs only interactive convenience. Record the flag in the API compatibility contract as an additive, owner-toggleable surface.
+
+== What Else Are We Missing (Threats Outside the Owner's Enumeration)
+
+* *OTA firmware upload abuse (B1/B6).* `/update` is Basic-authenticated, but in AP mode the UI omits Basic auth by contract, so AP association equals firmware-write capability — accepted risk, owner-enumerated. A malicious uploaded image is a full device compromise: it holds the relays, the stored credentials, and the LAN presence. Partial mitigations that already exist: the A/B rollback bootloader reverts an image that panics or hangs before the boot-confirmation gate (`VER-OTA-02..04`), and `flash-ota.sh` identity checks bind upgrades to the running slot. Residual: rollback proves the image *boots*, not that it is *ours*; image signing is the unimplemented hardening step.
+* *MQTT as an untrusted command source (B3).* Any client with broker credentials can publish `<prefix>/command`; there is no client-certificate authentication and no nonce or freshness binding, so a recorded command replays forever. The real control is the motor state machine — reversal guard, 100 ms power-off settle, energized-time cap — which bounds what any command, replayed or fresh, can do physically. That is why the safety contract, not the transport, is the trust anchor for B3.
+* *UART0 CLI (B4).* Physical access inroad: reads and writes the full configuration over serial with no authentication, including `factory-reset`. Accepted as the recovery path of last resort; the enclosure is the access control.
+* *NVS extraction via esptool (B5).* No flash encryption and no readout protection: a captured device surrenders the Wi-Fi password, Web and MQTT credentials, and the homelab CA PEM. Hardening option: `CONFIG_ESP_FLASH_ENCRYPTION` (flash encryption + eFuse-protected key), with the honest trade-off that an efuse misstep or lost key permanently bricks the board — a poor fit for a hobby appliance with no cold spare, hence documented as an option, not adopted.
+* *Evil-twin and deauth against STA mode (P1).* The device will follow its SSID anywhere; a deauth-plus-evil-twin of the home SSID can harvest household Wi-Fi credentials on reconnect. Not mitigable in firmware beyond user discipline; the serial-derivation design in T1 does not help here because the household SSID is not device-derived.
+* *mDNS information disclosure.* `projector-screen.local` and `_http._tcp` announce the device and its IP to the whole LAN segment. Accepted for the household VLAN; would need disabling in any future guest-VLAN placement (the contract's re-evaluation trigger).
+* *`IO0` availability attack.* Any passer-by with 5 seconds of physical access wipes Wi-Fi and forces the device back into setup mode — a deliberate recovery feature that doubles as a denial-of-service against the automation tier. Availability, not confidentiality; `SW1`/`SW2` bypass keeps the screen operable, so the impact is bounded and accepted.
+* *CSRF (B1).* Accepted: no token, and Basic-auth's ambient browser credentials make drive-by POSTs from a malicious LAN page the plausible vector. Mitigations (SameSite boundaries, token) are noted for a future `2.0` if the household ever adds untrusted VLAN guests.
+* *Online brute force (B1).* No rate limit or lockout on Basic auth; accepted on the trusted VLAN, re-evaluated by the same trigger as the cleartext acceptance.
+* *Supply chain (B6).* Controls in place and verified: digest-pinned toolchain container, `--locked` builds against the committed lockfile, reproducible-release archive gate. Residual: the release tarball itself is trusted by filename and manifest hash only; signed artifacts remain unimplemented.
+* *`pi-programmer` cross-reference.* The programmer host's own acceptances (portal shutdown QR token, sudoers grant) belong to a separate trust domain and repository. It touches this device only at B6 (serial flashing) and inherits its own risk record; we do not import or re-judge those acceptances here.
+
+== Residual Risk Summary
+
+Acceptances recorded in <<sec-psc-contracts,Operating Contracts>> today cover the fail-closed fallback AP (enforced, not open) and cleartext LAN HTTP on the trusted VLAN, with the WAN/guest-VLAN re-evaluation trigger. The owner's threat enumeration adds acceptances that this document records on the contracts' behalf — OTA upload reachability from AP mode, CSRF, brute-force exposure, the `IO0` availability window, and MQTT's trust-in-broker-clients model — and should migrate into the Explicit Security Posture section at its next revision.
+
+What remains open after every existing control and acceptance:
+
+. *Per-device setup credentials* (T1/T3): serial-derived AP passphrase and Web password with factory-reset restoration — the highest-value unimplemented control, because it removes the last shared secret from the bootstrap path.
+. *Optional STA-mode HTTPS* (T2) reusing the homelab CA — recommended, explicitly optional, recorded as an additive contract change if adopted.
+. *Swagger toggle* (T4) — small, dev-on/production-off, closes the widest information-disclosure residual.
+. *Flash encryption and image signing* — documented hardening options with real brick/supply-chain trade-offs; deliberately not adopted for a no-cold-spare household appliance.
+
+We accept the boundary model as stated: within the household, physical access and label possession are the keys; outside it, WPA2, TLS-to-broker, the pinned supply chain, and the motor state machine carry the load.
+
+Re-evaluation triggers carried over unchanged from the contract posture: any WAN exposure, guest-VLAN placement, or distribution beyond this household revokes the cleartext-HTTP and UART acceptances and requires a fresh pass over this document plus a new ADR — the model above is valid only for the single-household deployment as built.
+
+// changelog: 2026-12 threat-model.adoc created from the December 2026 screen-core/screen-fw security audit findings plus the owner's four-thread threat enumeration (T1-T4) and "what else am I missing" additions; wired into README.adoc after contracts.adoc.
