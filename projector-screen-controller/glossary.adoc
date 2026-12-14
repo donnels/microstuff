@@ -12,7 +12,7 @@ endif::bookflag[]
 [NOTE]
 ====
 This page is *reference material*, not architecture.
-It exists so a reviewer or certifier unfamiliar with ESP-IDF, embedded Rust, MQTT, or German household electrics can read the requirements, ADRs, contracts, verification matrix, risk register, and evaluation without outside context.
+It exists so a reader unfamiliar with ESP-IDF, embedded Rust, MQTT, or German household electrics can read the requirements, ADRs, contracts, verification matrix, risk register, and evaluation without outside context.
 Every term below is used somewhere in this repository.
 ====
 
@@ -28,6 +28,9 @@ Every term below is used somewhere in this repository.
 
 | ADR
 | Architecture Decision Record — a short, numbered document capturing context, options, decision, and consequences of one architecturally significant decision (this repo: `ADR-0010`-`ADR-0050`).
+
+| ARC audit
+| The portfolio-readiness review of this repository against professional-architecture expectations (TOGAF 10 ADM deliverables, ISO/IEEE 42010 views & viewpoints, iSAQB documentation practices). It graded the artifacts per area (PRESENT-STRONG to MISSING) and produced the gap-closers now in the repo: threat model, ADR options-and-traces, risk register, architecture evaluation, glossary, and the portfolio narrative.
 
 | ATAM / mini-ATAM
 | Architecture Trade-off Analysis Method — scenario-based evaluation of how well architectural decisions serve quality attributes; "mini-ATAM" here denotes the compressed single-evaluator variant in `architecture-evaluation.adoc`.
@@ -67,6 +70,9 @@ Every term below is used somewhere in this repository.
 
 | LWT
 | MQTT Last Will and Testament — a message the broker publishes on the client's behalf (`<prefix>/availability` = `offline`) if the device disconnects ungracefully.
+
+| MTBF
+| Mean Time Between Failures — a reliability statistic this project deliberately does *not* measure (unknown). Household usage and the `0 s` manual bypass make formal MTBF tracking uneconomic; the risk register instead treats hardware aging (`RISK-10`, `RISK-12`) as unquantified assumptions with explicit re-evaluation triggers at commissioning.
 
 | mDNS
 | Multicast DNS (RFC 6762) — lets the controller advertise `projector-screen.local` on the LAN; implemented here as a zero-dependency responder in `screen-core`.
@@ -112,6 +118,9 @@ Every term below is used somewhere in this repository.
 
 | SSD1306
 | The optional 128x64 I2C OLED display (`0x3C` on `GPIO 21`/`22`); probed once at boot and cleanly skipped when absent.
+
+| STRIDE
+| Spoofing, Tampering, Repudiation, Information disclosure, Denial of service, Elevation of privilege — Microsoft's threat-classification mnemonic. The threat model walks each of the six trust boundaries through these six classes and records a disposition per threat.
 
 | SW1 / SW2
 | The physical 220VAC bypass toggles: maintained `SW1` (Auto/OFF/Man) and momentary `SW2` ((UP)-OFF-(DN)); they drive the motor directly with the ESP32 unpowered — the `0 s` RTO path.

@@ -2761,15 +2761,15 @@ We do not re-litigate risks the owner has already accepted; the residual-risk su
 <p><strong>Accepted design property (not a vulnerability).</strong> Physical access grants access. An operator holding the enclosure label can recover the screen while passers-by cannot associate. We accept that whoever can read the label can use the device; the enclosure, not cryptography, is the boundary of trust at this tier.</p>
 </div>
 <div class="paragraph">
-<p><strong>Recommended controls — NOT YET IMPLEMENTED.</strong></p>
+<p><strong>Recommended controls — status as of the serial-derivation round:</strong></p>
 </div>
 <div class="olist arabic">
 <ol class="arabic">
 <li>
-<p><strong>Serial-derived setup credentials.</strong> Derive both the AP passphrase and the Web UI credential from the device serial number (eFuse/MAC as the entropy source) at factory-reset/bootstrap time, and print them on the enclosure label with the Wi-Fi QR. This replaces the shared <code>motor-setup</code> passphrase constant with a per-device value an attacker cannot know without reading the label (or the efuse via B5). Derivation must be deterministic per device (same value restored by every factory reset, so the label never stales) and never shared across boards — one label per enclosure, printed at cutover and verified against <code>VER-HW-04</code>.</p>
+<p><strong>Serial-derived setup credentials — IMPLEMENTED (compile-time seed).</strong> The firmware now derives both the AP passphrase and the Web UI password from a compile-time device serial (<code>DEVICE_SERIAL</code>, injected by <code>build.rs</code>; placeholder <code>20261201-0001</code>), replacing the shared <code>motor-setup</code> passphrase constant: defaults are per-device by construction, and the derivation is deterministic so every factory reset restores the same value and the label never stales. <strong>Remaining for full T1:</strong> provision a per-device serial at build time (the placeholder is deliberately guessable — it demonstrates the mechanism, it does not yet deliver the entropy), print the value on the enclosure label with the Wi-Fi QR (verified against <code>VER-HW-04</code>), and optionally switch the entropy source from compile-time constant to eFuse/MAC at first boot.</p>
 </li>
 <li>
-<p><strong>Factory-reset contract extension.</strong> The <code>IO0</code> 5 s hold (today: Wi-Fi wipe only) and the UART <code>factory-reset</code> must restore <strong>serial-derived defaults</strong>, never a shared constant. This makes "factory fresh" and "factory secure" the same operation.</p>
+<p><strong>Factory-reset contract extension — IMPLEMENTED.</strong> Factory reset removes the NVS keys, and the AP passphrase and Web password defaults now resolve to the serial-derived values — "factory fresh" and "factory secure" are the same operation. The <code>IO0</code> 5 s hold (Wi-Fi wipe) and the UART <code>factory-reset</code> both inherit this.</p>
 </li>
 <li>
 <p><strong>Label allows verification.</strong> Because the genuine AP&#8217;s passphrase is printed on the enclosure, the operator can verify they joined the real device before typing anything secret into it.</p>
@@ -2786,6 +2786,9 @@ We do not re-litigate risks the owner has already accepted; the residual-risk su
 </li>
 <li>
 <p><strong>Evil-twin phishing.</strong> A P1 attacker can spoof <code>motor-setup</code> during setup and phish the household Wi-Fi password the user types into the captive form. The serial-derived passphrase is the primary mitigation: the evil twin cannot match the printed passphrase, so the join fails visibly and the label-versus-antenna check exposes the spoof. Residual: a user who ignores the failure and re-enters the household Wi-Fi password into the impostor portal still loses that password; the setup form should warn to compare the entered AP key against the label first.</p>
+</li>
+<li>
+<p><strong>Serial printed on the box.</strong> With serial-derived credentials, the enclosure label carries the serial — a secret-looking value sitting in plain sight. In a commercial deployment that linkage would be a real risk (label photos become credential leaks at scale); in a single household it is the <strong>functional benefit</strong>: the label is the recovery path, and anyone who can read it is standing in the living room. Accepted as a deliberate household trade.</p>
 </li>
 </ul>
 </div>
@@ -2824,12 +2827,12 @@ We do not re-litigate risks the owner has already accepted; the residual-risk su
 <p><strong>Scenario.</strong> Same persona and path as T1/T2, targeting the <code>admin:start</code> PoC credential class: a shared, guessable default that survives until someone rotates it.</p>
 </div>
 <div class="paragraph">
-<p><strong>Recommended controls — NOT YET IMPLEMENTED.</strong></p>
+<p><strong>Recommended controls — status as of the serial-derivation round:</strong></p>
 </div>
 <div class="olist arabic">
 <ol class="arabic">
 <li>
-<p><strong>Serial-seeded random Web UI password</strong>, generated with the same derivation as T1, printed on the same enclosure label, restored by factory reset. The label then carries the complete minimal recovery set: AP SSID/passphrase and Web user/password.</p>
+<p><strong>Serial-seeded Web UI password — IMPLEMENTED (compile-time seed).</strong> Same <code>DEVICE_SERIAL</code> derivation as T1, restored by factory reset; once a per-device serial is provisioned and printed on the enclosure label, the label carries the complete minimal recovery set: AP SSID/passphrase and Web user/password.</p>
 </li>
 <li>
 <p><strong>Rotation path.</strong> The Settings page already supports credential rotation and the firmware shows a warning banner while a default password is unrotated (<code>REQ-SEC-02</code>). Rotation overrides the label: once rotated, the label value is dead and the personal password manager is authoritative, matching the credential-ownership rule in <a href="#sec-psc-contracts">Operating Contracts</a>. We should print the <strong>initial</strong> value in a subdued "initial — rotated on &lt;date&gt;?" annotation style so an old label can never silently re-authorize.</p>
@@ -2867,13 +2870,16 @@ We do not re-litigate risks the owner has already accepted; the residual-risk su
 <p><strong>NVS extraction via esptool (B5).</strong> No flash encryption and no readout protection: a captured device surrenders the Wi-Fi password, Web and MQTT credentials, and the homelab CA PEM. Hardening option: <code>CONFIG_ESP_FLASH_ENCRYPTION</code> (flash encryption + eFuse-protected key), with the honest trade-off that an efuse misstep or lost key permanently bricks the board — a poor fit for a hobby appliance with no cold spare, hence documented as an option, not adopted.</p>
 </li>
 <li>
+<p><strong>Firmware reverse engineering (B5/B6).</strong> The flash image is extractable and unencrypted. For a commercial product that would be an IP-protection question; here the device is not COTS, there is no competitor, and the probability of anyone attempting reverse engineering is low to non-existent — and the most likely person to do it is the owner. The risk is thereby negated to a near-boon: an extractable image is exactly what makes the reproducibility and biopsy workflows (golden binaries, manifest hashes, relay post-mortem) possible. The non-encryption of firmware is recorded as accepted; only the NVS <strong>credentials</strong> above are the real extraction residual.</p>
+</li>
+<li>
 <p><strong>Evil-twin and deauth against STA mode (P1).</strong> The device will follow its SSID anywhere; a deauth-plus-evil-twin of the home SSID can harvest household Wi-Fi credentials on reconnect. Not mitigable in firmware beyond user discipline; the serial-derivation design in T1 does not help here because the household SSID is not device-derived.</p>
 </li>
 <li>
-<p><strong>mDNS information disclosure.</strong> <code>projector-screen.local</code> and <code>_http._tcp</code> announce the device and its IP to the whole LAN segment. Accepted for the household VLAN; would need disabling in any future guest-VLAN placement (the contract&#8217;s re-evaluation trigger).</p>
+<p><strong>mDNS information disclosure.</strong> <code>projector-screen.local</code> and <code>_http._tcp</code> announce the device and its IP to the whole LAN segment. Accepted for the household VLAN; would need disabling in any future guest-VLAN placement (the contract&#8217;s re-evaluation trigger). <strong>Recommended control (not yet implemented):</strong> a configuration setting to disable the responder, default ON — mirroring the Swagger toggle so production hardening is a checkbox, not a rebuild.</p>
 </li>
 <li>
-<p><strong><code>IO0</code> availability attack.</strong> Any passer-by with 5 seconds of physical access wipes Wi-Fi and forces the device back into setup mode — a deliberate recovery feature that doubles as a denial-of-service against the automation tier. Availability, not confidentiality; <code>SW1</code>/<code>SW2</code> bypass keeps the screen operable, so the impact is bounded and accepted.</p>
+<p><strong><code>IO0</code> availability attack.</strong> Any passer-by with 5 seconds of physical access wipes Wi-Fi and forces the device back into setup mode — a deliberate recovery feature that doubles as a denial-of-service against the automation tier. Availability, not confidentiality; <code>SW1</code>/<code>SW2</code> bypass keeps the screen operable, so the impact is bounded. Household disposition: <strong>accepted, not ignored.</strong> The realistic actor who locates a wall-mounted enclosure, holds a recessed button for five seconds, and walks away is a burglar who has already committed a break-in for a screen toggle — probability effectively zero — and the person it will actually happen by is family, which is what the recovery feature is for.</p>
 </li>
 <li>
 <p><strong>CSRF (B1).</strong> Accepted: no token, and Basic-auth&#8217;s ambient browser credentials make drive-by POSTs from a malicious LAN page the plausible vector. Mitigations (SameSite boundaries, token) are noted for a future <code>2.0</code> if the household ever adds untrusted VLAN guests.</p>
@@ -2901,7 +2907,7 @@ We do not re-litigate risks the owner has already accepted; the residual-risk su
 <div class="olist arabic">
 <ol class="arabic">
 <li>
-<p><strong>Per-device setup credentials</strong> (T1/T3): serial-derived AP passphrase and Web password with factory-reset restoration — the highest-value unimplemented control, because it removes the last shared secret from the bootstrap path.</p>
+<p><strong>Per-device setup credentials</strong> (T1/T3): the compile-time serial seed is implemented; what remains is provisioning a real per-device serial at build time, printing it on the enclosure label, and (optionally) eFuse/MAC as the entropy source.</p>
 </li>
 <li>
 <p><strong>Optional STA-mode HTTPS</strong> (T2) reusing the homelab CA — recommended, explicitly optional, recorded as an additive contract change if adopted.</p>
@@ -4847,13 +4853,13 @@ Residual scores are the owner&#8217;s deliberate judgement, recorded in the same
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>RISK-02</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Welded or stuck <code>K1</code> power relay leaves the motor circuit live and drives the screen while unattended</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Stuck or non-making <code>K1</code>/<code>K2</code> relay contacts: a welded <code>K1</code> leaves the motor circuit live and drives the screen unattended; conversely, contacts that stop <strong>making</strong> (oxide films from lack of load-arcing, see <code>RISK-12</code>) leave a direction dead</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">2</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">4</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">8</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Series interlock <code>K1</code> &#8594; <code>K2</code> plus mechanical lead-screw limit switches as the final backstop; hard energized-time cap in <code>screen-core</code>; GPIO fault latch. Future hardware revision (recorded in the local audit ledger): wire the Up direction through the <code>NO</code> contact of <code>K1</code> so a welded <code>K1</code> fails <strong>up</strong> (cosmetic), not <strong>down</strong> (projector blocked)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Series interlock <code>K1</code> &#8594; <code>K2</code> plus mechanical lead-screw limit switches as the final backstop; hard energized-time cap in <code>screen-core</code>; GPIO fault latch. Failure-mode honesty: welding is <strong>probably the lesser</strong> issue — the more probable degradation is contacts not making on closing, because the series interlock denies the direction relay its self-cleaning mini-arcs (<code>RISK-12</code>); welding <strong>might</strong> also occur, probability unknown. If the system ever fails, the plan is a <strong>relay biopsy</strong>: open the failed relay and inspect the contacts if time permits — the diagnosis feeds the design. For a commercial product the answer would be contact diversity: buy two different relay types so one failure mode does not span both. Future hardware revision (local audit ledger): wire the Up direction through the <code>NO</code> contact of <code>K1</code> so a welded <code>K1</code> fails <strong>up</strong> (cosmetic), not <strong>down</strong> (projector blocked)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><strong>Medium</strong> — accepted until the fail-up wiring revision and the live bench run</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="#adr-psc-0020">ADR-0020</a>, <code>REQ-SAFE-01</code>, <code>REQ-SAFE-07</code>, <code>VER-HW-01</code>, <code>VER-HW-02</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="#adr-psc-0020">ADR-0020</a>, <code>REQ-SAFE-01</code>, <code>REQ-SAFE-07</code>, <code>RISK-12</code>, <code>VER-HW-01</code>, <code>VER-HW-02</code></p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>RISK-03</code></p></td>
@@ -4927,7 +4933,7 @@ Residual scores are the owner&#8217;s deliberate judgement, recorded in the same
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>RISK-10</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Silent hardware aging: e-paper wear, UPS electrolytic capacitors, relay contact erosion degrade behavior without an error</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Silent hardware aging: e-paper wear, UPS electrolytic capacitors, relay contact erosion degrade behavior without an error (MTBF: unknown — not measured for this project; see the glossary)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">3</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">2</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">6</p></td>
@@ -5276,7 +5282,7 @@ A future review round with one external reviewer and the uncommissioned scenario
 <td class="content">
 <div class="paragraph">
 <p>This page is <strong>reference material</strong>, not architecture.
-It exists so a reviewer or certifier unfamiliar with ESP-IDF, embedded Rust, MQTT, or German household electrics can read the requirements, ADRs, contracts, verification matrix, risk register, and evaluation without outside context.
+It exists so a reader unfamiliar with ESP-IDF, embedded Rust, MQTT, or German household electrics can read the requirements, ADRs, contracts, verification matrix, risk register, and evaluation without outside context.
 Every term below is used somewhere in this repository.</p>
 </div>
 </td>
@@ -5306,6 +5312,10 @@ Every term below is used somewhere in this repository.</p>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock">ADR</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Architecture Decision Record — a short, numbered document capturing context, options, decision, and consequences of one architecturally significant decision (this repo: <code>ADR-0010</code>-<code>ADR-0050</code>).</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">ARC audit</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The portfolio-readiness review of this repository against professional-architecture expectations (TOGAF 10 ADM deliverables, ISO/IEEE 42010 views &amp; viewpoints, iSAQB documentation practices). It graded the artifacts per area (PRESENT-STRONG to MISSING) and produced the gap-closers now in the repo: threat model, ADR options-and-traces, risk register, architecture evaluation, glossary, and the portfolio narrative.</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock">ATAM / mini-ATAM</p></td>
@@ -5358,6 +5368,10 @@ Every term below is used somewhere in this repository.</p>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock">LWT</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">MQTT Last Will and Testament — a message the broker publishes on the client&#8217;s behalf (<code>&lt;prefix&gt;/availability</code> = <code>offline</code>) if the device disconnects ungracefully.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">MTBF</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Mean Time Between Failures — a reliability statistic this project deliberately does <strong>not</strong> measure (unknown). Household usage and the <code>0 s</code> manual bypass make formal MTBF tracking uneconomic; the risk register instead treats hardware aging (<code>RISK-10</code>, <code>RISK-12</code>) as unquantified assumptions with explicit re-evaluation triggers at commissioning.</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock">mDNS</p></td>
@@ -5418,6 +5432,10 @@ Every term below is used somewhere in this repository.</p>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock">SSD1306</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The optional 128x64 I2C OLED display (<code>0x3C</code> on <code>GPIO 21</code>/<code>22</code>); probed once at boot and cleanly skipped when absent.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">STRIDE</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Spoofing, Tampering, Repudiation, Information disclosure, Denial of service, Elevation of privilege — Microsoft&#8217;s threat-classification mnemonic. The threat model walks each of the six trust boundaries through these six classes and records a disposition per threat.</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock">SW1 / SW2</p></td>

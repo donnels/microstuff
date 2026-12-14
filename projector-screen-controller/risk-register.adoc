@@ -35,11 +35,11 @@ Residual scores are the owner's deliberate judgement, recorded in the same expli
 | <<adr-psc-0020,ADR-0020>>, `REQ-SAFE-01`, `VER-HW-01`
 
 | `RISK-02`
-| Welded or stuck `K1` power relay leaves the motor circuit live and drives the screen while unattended
+| Stuck or non-making `K1`/`K2` relay contacts: a welded `K1` leaves the motor circuit live and drives the screen unattended; conversely, contacts that stop *making* (oxide films from lack of load-arcing, see `RISK-12`) leave a direction dead
 | 2 | 4 | 8
-| Series interlock `K1` -> `K2` plus mechanical lead-screw limit switches as the final backstop; hard energized-time cap in `screen-core`; GPIO fault latch. Future hardware revision (recorded in the local audit ledger): wire the Up direction through the `NO` contact of `K1` so a welded `K1` fails *up* (cosmetic), not *down* (projector blocked)
+| Series interlock `K1` -> `K2` plus mechanical lead-screw limit switches as the final backstop; hard energized-time cap in `screen-core`; GPIO fault latch. Failure-mode honesty: welding is *probably the lesser* issue — the more probable degradation is contacts not making on closing, because the series interlock denies the direction relay its self-cleaning mini-arcs (`RISK-12`); welding *might* also occur, probability unknown. If the system ever fails, the plan is a *relay biopsy*: open the failed relay and inspect the contacts if time permits — the diagnosis feeds the design. For a commercial product the answer would be contact diversity: buy two different relay types so one failure mode does not span both. Future hardware revision (local audit ledger): wire the Up direction through the `NO` contact of `K1` so a welded `K1` fails *up* (cosmetic), not *down* (projector blocked)
 | *Medium* — accepted until the fail-up wiring revision and the live bench run
-| <<adr-psc-0020,ADR-0020>>, `REQ-SAFE-01`, `REQ-SAFE-07`, `VER-HW-01`, `VER-HW-02`
+| <<adr-psc-0020,ADR-0020>>, `REQ-SAFE-01`, `REQ-SAFE-07`, `RISK-12`, `VER-HW-01`, `VER-HW-02`
 
 | `RISK-03`
 | Uncontrolled motor run from a firmware fault (panic, hang, runaway timer, failed GPIO write)
@@ -91,7 +91,7 @@ Residual scores are the owner's deliberate judgement, recorded in the same expli
 | <<adr-psc-0050,ADR-0050>>, `REQ-LTS-01`, `REQ-BIZ-01`, `VER-OTA-01`, `VER-OTA-06`
 
 | `RISK-10`
-| Silent hardware aging: e-paper wear, UPS electrolytic capacitors, relay contact erosion degrade behavior without an error
+| Silent hardware aging: e-paper wear, UPS electrolytic capacitors, relay contact erosion degrade behavior without an error (MTBF: unknown — not measured for this project; see the glossary)
 | 3 | 2 | 6
 | Bare-Pi mode keeps the platform useful when the HAT or UPS dies (`available:false`, not a failed host); missing peripherals never gate health or shutdown; battery thresholds enforce graceful shutdown below `30%`; relay events are audible/visible; periodic bench re-test is part of the comeback runbook
 | *Medium* — accepted; no calendar-based preventive maintenance is scheduled

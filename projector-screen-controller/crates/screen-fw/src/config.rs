@@ -6,9 +6,21 @@ use screen_core::TimingConfig;
 pub const NVS_NAMESPACE: &str = "screen";
 pub const DEFAULT_HOSTNAME: &str = "projector-screen";
 pub const AP_SSID: &str = "motor-setup";
-pub const DEFAULT_AP_PASS: &str = "motor-setup";
+
+/// Compile-time device serial, injected by `build.rs` from the
+/// `DEVICE_SERIAL` build-time variable (placeholder `20261201-0001`).
+/// Deliberately deterministic and guessable for now — it demonstrates the
+/// serial-derived-credential scheme the threat model (T1) calls for; a
+/// production build sets a per-device serial that would go on the enclosure
+/// label, and factory reset restores these serial-derived defaults.
+pub const DEVICE_SERIAL: &str = env!("DEVICE_SERIAL");
+
+/// Default credentials are derived from the compile-time serial instead of a
+/// shared constant, so every device ships with its own default and factory
+/// reset returns to *its* serial-derived value — never a shared secret.
+pub const DEFAULT_AP_PASS: &str = concat!("motor-", env!("DEVICE_SERIAL"));
 pub const DEFAULT_WEB_USER: &str = "admin";
-pub const DEFAULT_WEB_PASS: &str = "motor-setup";
+pub const DEFAULT_WEB_PASS: &str = concat!("motor-", env!("DEVICE_SERIAL"));
 pub const DEFAULT_MQTT_PREFIX: &str = "projector-screen";
 pub const DEFAULT_MQTT_PORT: u16 = 1883;
 
