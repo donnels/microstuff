@@ -44,8 +44,14 @@ Every term below is used somewhere in this repository.
 | Captive AP
 | A fallback Wi-Fi access point (`motor-setup`, `192.168.4.1`) that, once joined, redirects clients to the device's web UI via a UDP DNS intercept — here strictly WPA2-Personal locked, never open.
 
+| CE / FCC / TÜV (conformity)
+| Regional product-compliance regimes — CE marking (EU), FCC rules (US), TÜV certification (Germany) — covering safety, EMC, and radio requirements. *Not pursued for this project:* it is a one-off for a single household, not a commercial product, so no conformity assessment was made (`RISK-13`). For a commercial product these would be hard gates and a real business cost line next to development costs — alongside the potential cost of developing an own controller board (not done here; KiCad schematics demonstrate that the option and capability exist).
+
 | E-paper (EPD)
 | Electrophoretic display (Waveshare 2.13" HAT on the Pi programmer) that retains its image without power — used for status/QR rendering and the shutdown screen.
+
+| EMC / EMI
+| Electromagnetic Compatibility / Interference — whether a device neither disturbs other equipment nor is unduly disturbed by it. Here accepted in *both directions* (emission and susceptibility) on the assumption, not measurement, that it is not a problem in this household (`RISK-13`); a commercial product would have to demonstrate conformity instead of assuming it.
 
 | ESP32_Relay_AC_X2
 | The integrated carrier board (`303E32AC210`) with an ESP32-WROOM-32E module, onboard mains PSU, and two 220VAC-rated relays hardwired to `GPIO 16`/`GPIO 17`; the controller platform for this project.

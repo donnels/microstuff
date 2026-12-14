@@ -7,17 +7,10 @@ pub const NVS_NAMESPACE: &str = "screen";
 pub const DEFAULT_HOSTNAME: &str = "projector-screen";
 pub const AP_SSID: &str = "motor-setup";
 
-/// Compile-time device serial, injected by `build.rs` from the
-/// `DEVICE_SERIAL` build-time variable (placeholder `20261201-0001`).
-/// Deliberately deterministic and guessable for now — it demonstrates the
-/// serial-derived-credential scheme the threat model (T1) calls for; a
-/// production build sets a per-device serial that would go on the enclosure
-/// label, and factory reset restores these serial-derived defaults.
-pub const DEVICE_SERIAL: &str = env!("DEVICE_SERIAL");
-
-/// Default credentials are derived from the compile-time serial instead of a
-/// shared constant, so every device ships with its own default and factory
-/// reset returns to *its* serial-derived value — never a shared secret.
+/// Default credentials are derived from the compile-time `DEVICE_SERIAL`
+/// (injected by `build.rs`, placeholder `20261201-0001`) instead of a shared
+/// constant, so every device ships with its own default and factory reset
+/// returns to *its* serial-derived value — never a shared secret.
 pub const DEFAULT_AP_PASS: &str = concat!("motor-", env!("DEVICE_SERIAL"));
 pub const DEFAULT_WEB_USER: &str = "admin";
 pub const DEFAULT_WEB_PASS: &str = concat!("motor-", env!("DEVICE_SERIAL"));
@@ -41,6 +34,11 @@ pub struct AppConfig {
     pub mqtt_pass: String,
     pub mqtt_prefix: String,
     pub mqtt_ca_pem: String,
+    /// Threat-model T4: serve Swagger/OpenAPI (`/docs`, `/swagger`,
+    /// `/openapi.json`); when false the routes answer 404 per request.
+    pub docs_enabled: bool,
+    /// Threat model "what else": advertise mDNS. Takes effect on reboot.
+    pub mdns_enabled: bool,
     pub timing: TimingConfig,
 }
 
@@ -62,6 +60,8 @@ impl Default for AppConfig {
             mqtt_pass: String::new(),
             mqtt_prefix: DEFAULT_MQTT_PREFIX.to_string(),
             mqtt_ca_pem: String::new(),
+            docs_enabled: true,
+            mdns_enabled: true,
             timing: TimingConfig::default(),
         }
     }
@@ -162,6 +162,8 @@ pub fn load_config(nvs_part: &EspDefaultNvsPartition) -> Result<AppConfig> {
     if let Some(v) = get_str(&nvs, "mqtt_ca", NVS_CA_PEM_LOAD_LEN) {
         cfg.mqtt_ca_pem = v;
     }
+    cfg.docs_enabled = get_bool(&nvs, "docs_en", true);
+    cfg.mdns_enabled = get_bool(&nvs, "mdns_en", true);
 
     let up_max_s = nvs.get_u16("up_max_s")?.unwrap_or(cfg.timing.up_max_s);
     let down_max_s = nvs.get_u16("dn_max_s")?.unwrap_or(cfg.timing.down_max_s);
@@ -202,6 +204,8 @@ pub fn save_config(nvs_part: &EspDefaultNvsPartition, cfg: &AppConfig) -> Result
     nvs.set_str("mqtt_pass", &cfg.mqtt_pass)?;
     nvs.set_str("mqtt_pfx", &cfg.mqtt_prefix)?;
     nvs.set_str("mqtt_ca", &cfg.mqtt_ca_pem)?;
+    nvs.set_u8("docs_en", u8::from(cfg.docs_enabled))?;
+    nvs.set_u8("mdns_en", u8::from(cfg.mdns_enabled))?;
     nvs.set_u16("up_max_s", t.up_max_s)?;
     nvs.set_u16("dn_max_s", t.down_max_s)?;
     nvs.set_u16("jog_ms", t.jog_ms)?;
@@ -234,6 +238,8 @@ pub fn factory_reset(nvs_part: &EspDefaultNvsPartition) -> Result<()> {
         "mqtt_pass",
         "mqtt_pfx",
         "mqtt_ca",
+        "docs_en",
+        "mdns_en",
         "up_max_s",
         "dn_max_s",
         "jog_ms",

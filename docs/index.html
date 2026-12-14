@@ -2729,8 +2729,8 @@ We do not re-litigate risks the owner has already accepted; the residual-risk su
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Swagger/OpenAPI surface exposes the full API map to any credential holder</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">I</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>/docs</code>, <code>/swagger</code>, <code>/openapi.json</code> already require Basic auth (<code>REQ-SEC-01</code>)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>Residual, toggle proposed</strong></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>/docs</code>, <code>/swagger</code>, <code>/openapi.json</code> already require Basic auth (<code>REQ-SEC-01</code>); <code>docs_en</code> toggle (NVS, default ON) serves 404 when disabled — indistinguishable from an unknown path</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>Control in place</strong></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">T4 below</p></td>
 </tr>
 <tr>
@@ -2849,7 +2849,7 @@ We do not re-litigate risks the owner has already accepted; the residual-risk su
 <p><strong>Current fact (honest correction).</strong> These routes are <strong>not</strong> unauthenticated today: <code>REQ-SEC-01</code> requires and the firmware enforces constant-time Basic auth on <code>/docs</code>, <code>/swagger</code>, and <code>/openapi.json</code>. The real residual is <strong>information disclosure to any credential holder</strong> — household members and guests — and the offline OpenAPI bundle removes even the trivial obstacle of guessing paths.</p>
 </div>
 <div class="paragraph">
-<p><strong>Recommended control — NOT YET IMPLEMENTED.</strong> A build/config flag that serves Swagger only when enabled: default <strong>ON</strong> for dev/bench builds, <strong>OFF</strong> recommended in the operating contract for the wall-mounted production unit. The spec remains available offline in the release tarball (<code>openapi.rs</code> is compiled in), so disabling the endpoint costs only interactive convenience. Record the flag in the API compatibility contract as an additive, owner-toggleable surface.</p>
+<p><strong>Implemented control.</strong> The <code>docs_en</code> NVS flag (default ON) gates all three routes: when disabled every request returns <code>404</code> before the auth check, so a disabled surface is indistinguishable from any unknown path — the toggle also removes the 401 that would confirm a handler lives here. The setting applies live (per-request config read; no reboot) and factory reset restores ON. Turning it <strong>off</strong> is the recommendation for the wall-mounted production unit; the spec remains available offline in the release tarball (<code>openapi.rs</code> is compiled in), so disabling costs only interactive convenience. Recorded as an additive, owner-toggleable surface in the API compatibility contract.</p>
 </div>
 </div>
 </div>
@@ -2876,7 +2876,7 @@ We do not re-litigate risks the owner has already accepted; the residual-risk su
 <p><strong>Evil-twin and deauth against STA mode (P1).</strong> The device will follow its SSID anywhere; a deauth-plus-evil-twin of the home SSID can harvest household Wi-Fi credentials on reconnect. Not mitigable in firmware beyond user discipline; the serial-derivation design in T1 does not help here because the household SSID is not device-derived.</p>
 </li>
 <li>
-<p><strong>mDNS information disclosure.</strong> <code>projector-screen.local</code> and <code>_http._tcp</code> announce the device and its IP to the whole LAN segment. Accepted for the household VLAN; would need disabling in any future guest-VLAN placement (the contract&#8217;s re-evaluation trigger). <strong>Recommended control (not yet implemented):</strong> a configuration setting to disable the responder, default ON — mirroring the Swagger toggle so production hardening is a checkbox, not a rebuild.</p>
+<p><strong>mDNS information disclosure.</strong> <code>projector-screen.local</code> and <code>_http._tcp</code> announce the device and its IP to the whole LAN segment. Accepted for the household VLAN; would need disabling in any future guest-VLAN placement (the contract&#8217;s re-evaluation trigger). <strong>Implemented control:</strong> the <code>mdns_en</code> NVS flag (default ON) gates the responder at boot; disabling stops the announcements after a reboot (the settings page says so). Mirrors the Swagger toggle so production hardening is a checkbox, not a rebuild.</p>
 </li>
 <li>
 <p><strong><code>IO0</code> availability attack.</strong> Any passer-by with 5 seconds of physical access wipes Wi-Fi and forces the device back into setup mode — a deliberate recovery feature that doubles as a denial-of-service against the automation tier. Availability, not confidentiality; <code>SW1</code>/<code>SW2</code> bypass keeps the screen operable, so the impact is bounded. Household disposition: <strong>accepted, not ignored.</strong> The realistic actor who locates a wall-mounted enclosure, holds a recessed button for five seconds, and walks away is a burglar who has already committed a break-in for a screen toggle — probability effectively zero — and the person it will actually happen by is family, which is what the recovery feature is for.</p>
@@ -2911,9 +2911,6 @@ We do not re-litigate risks the owner has already accepted; the residual-risk su
 </li>
 <li>
 <p><strong>Optional STA-mode HTTPS</strong> (T2) reusing the homelab CA — recommended, explicitly optional, recorded as an additive contract change if adopted.</p>
-</li>
-<li>
-<p><strong>Swagger toggle</strong> (T4) — small, dev-on/production-off, closes the widest information-disclosure residual.</p>
 </li>
 <li>
 <p><strong>Flash encryption and image signing</strong> — documented hardening options with real brick/supply-chain trade-offs; deliberately not adopted for a no-cold-spare household appliance.</p>
@@ -4961,6 +4958,16 @@ Residual scores are the owner&#8217;s deliberate judgement, recorded in the same
 <td class="tableblock halign-left valign-top"><p class="tableblock"><strong>Low</strong> — accepted; assumption to be re-evaluated at the first mains-suite commissioning</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="#adr-psc-0020">ADR-0020</a>, <code>RISK-10</code>, <code>VER-HW-01</code>, <code>VER-HW-02</code></p></td>
 </tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>RISK-13</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Regulatory non-compliance and electromagnetic interference (EMI): the device is <strong>not</strong> CE-marked, FCC-compliant, or TÜV-certified, and it was never taken through any conformity assessment; EMC behavior in both directions (the controller emitting interference, and the controller being susceptible to interference from household emitters such as the projector or vacuum cleaner) is <strong>assumed</strong> not to be a problem, not measured</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">2</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">3</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">6</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Deliberate, documented non-scope: this is a one-off for a single household, not a commercial product, so CE, FCC, TÜV and similar conformity work is simply not being looked at — and the household&#8217;s sole approver accepts the device as built. The mains path is inside the existing interlock and enclosure design; the ESP32 module itself is CE/FCC-certified as a component, which bounds the realistic exposure. For a <strong>commercial</strong> product this would be a hard gate and a real business cost line next to development costs — alongside the (here not-incurred) cost of developing an own controller board; KiCad was used on the schematics precisely to show that option and capability exist. The EMC assumption is the honest residual: it is accepted as probably-fine here, but if it could not be shown to meet requirements, it would block a commercial product.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>Low</strong> — accepted for a single household; any distribution, sale, or installation in someone else&#8217;s home revokes this acceptance via the re-evaluation trigger</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>REQ-BIZ-01</code>, threat model scope statement, <a href="#adr-psc-0010">ADR-0010</a></p></td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -4980,8 +4987,8 @@ Residual scores are the owner&#8217;s deliberate judgement, recorded in the same
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Low</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">5</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>RISK-03</code>, <code>RISK-06</code>, <code>RISK-07</code>, <code>RISK-11</code>, <code>RISK-12</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">6</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>RISK-03</code>, <code>RISK-06</code>, <code>RISK-07</code>, <code>RISK-11</code>, <code>RISK-12</code>, <code>RISK-13</code></p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Medium (accepted)</p></td>
@@ -5334,8 +5341,16 @@ Every term below is used somewhere in this repository.</p>
 <td class="tableblock halign-left valign-top"><p class="tableblock">A fallback Wi-Fi access point (<code>motor-setup</code>, <code>192.168.4.1</code>) that, once joined, redirects clients to the device&#8217;s web UI via a UDP DNS intercept — here strictly WPA2-Personal locked, never open.</p></td>
 </tr>
 <tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">CE / FCC / TÜV (conformity)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Regional product-compliance regimes — CE marking (EU), FCC rules (US), TÜV certification (Germany) — covering safety, EMC, and radio requirements. <strong>Not pursued for this project:</strong> it is a one-off for a single household, not a commercial product, so no conformity assessment was made (<code>RISK-13</code>). For a commercial product these would be hard gates and a real business cost line next to development costs — alongside the potential cost of developing an own controller board (not done here; KiCad schematics demonstrate that the option and capability exist).</p></td>
+</tr>
+<tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock">E-paper (EPD)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Electrophoretic display (Waveshare 2.13" HAT on the Pi programmer) that retains its image without power — used for status/QR rendering and the shutdown screen.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">EMC / EMI</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Electromagnetic Compatibility / Interference — whether a device neither disturbs other equipment nor is unduly disturbed by it. Here accepted in <strong>both directions</strong> (emission and susceptibility) on the assumption, not measurement, that it is not a problem in this household (<code>RISK-13</code>); a commercial product would have to demonstrate conformity instead of assuming it.</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock">ESP32_Relay_AC_X2</p></td>

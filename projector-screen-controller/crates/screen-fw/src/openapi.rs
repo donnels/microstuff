@@ -1,4 +1,5 @@
-/// OpenAPI 3.0.3 specification served at GET /openapi.json (authenticated on STA).
+/// OpenAPI 3.0.3 specification served at GET /openapi.json (authenticated on STA;
+/// 404 for every request while the `docs_en` configuration flag is off).
 pub const OPENAPI_JSON: &str = r##"{
   "openapi": "3.0.3",
   "info": {
@@ -295,7 +296,8 @@ pub const OPENAPI_JSON: &str = r##"{
   }
 }"##;
 
-/// Self-contained, zero-CDN Swagger / OpenAPI explorer UI served at GET /docs and GET /swagger.
+/// Self-contained, zero-CDN Swagger / OpenAPI explorer UI served at GET /docs and GET /swagger
+/// (404 for every request while the `docs_en` configuration flag is off).
 pub const SWAGGER_HTML: &str = r#"<!doctype html>
 <html>
 <head>

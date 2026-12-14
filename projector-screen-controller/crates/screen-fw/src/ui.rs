@@ -171,6 +171,8 @@ pub fn render_settings_page(c: &AppConfig, nets: &[ScannedNetwork]) -> String {
     let inv_chk = if c.timing.invert_dir { " checked" } else { "" };
     let mqtt_chk = if c.mqtt_enabled { " checked" } else { "" };
     let tls_chk = if c.mqtt_tls { " checked" } else { "" };
+    let docs_chk = if c.docs_enabled { " checked" } else { "" };
+    let mdns_chk = if c.mdns_enabled { " checked" } else { "" };
     let ap_status = if c.ap_pass_changed {
         "Custom WPA2 passphrase set"
     } else {
@@ -203,6 +205,9 @@ pub fn render_settings_page(c: &AppConfig, nets: &[ScannedNetwork]) -> String {
 <label>MQTT Password (blank keeps existing)<input name='mqtt_pass' type='password' autocomplete='new-password'></label></div>\
 <label>Topic Prefix<input name='mqtt_prefix' type='text' value='{}'></label>\
 <label>Custom CA Certificate PEM (optional for MQTTS; blank uses public CA bundle)<textarea name='mqtt_ca' rows='4'>{}</textarea></label>\
+<h3 style='margin-top:1.1rem'>Services</h3>\
+<label class='chk'><input name='docs_en' type='checkbox' value='1'{docs_chk}> Serve API docs (/docs, /swagger, /openapi.json) — applies immediately; off returns 404</label>\
+<label class='chk'><input name='mdns_en' type='checkbox' value='1'{mdns_chk}> Advertise mDNS (projector-screen.local) — applies after reboot</label>\
 <div style='margin-top:.8rem'><button type='submit'>Save Settings (reboots if MQTT changed)</button></div></form></div>\
 <div class='card'><h3>Web UI Credentials (LAN STA Basic Auth)</h3><form method='POST' action='/api/auth'>\
 <div class='row'><label>Username<input name='web_user' type='text' value='{}' required></label>\

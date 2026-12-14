@@ -110,6 +110,13 @@ Residual scores are the owner's deliberate judgement, recorded in the same expli
 | The dry-switching behavior is the deliberate safety trade of the series interlock (<<adr-psc-0020,ADR-0020>>); a degraded `K2` does not strand the function because the `SW1`/`SW2` bypass drives the motor with the ESP32 unpowered; relay actuation is audible/visible; periodic bench re-test is in the runbook. *Proposed, not implemented:* a relay contact cleaning cycle — a few direction changes under load, only ever while the screen is legitimately moving — as calendar-free preventive maintenance, plus a *relay contact cleaning cycle load test* as a candidate verification case to add when the mains suite (`VER-HW-01`/`02`) is commissioned. Diagnostic worth taking seriously: this aging would manifest in the *direction* relay and *not* in the power relay (which always switches under load) — so `K2`-specific contact degradation is the tell.
 | *Low* — accepted; assumption to be re-evaluated at the first mains-suite commissioning
 | <<adr-psc-0020,ADR-0020>>, `RISK-10`, `VER-HW-01`, `VER-HW-02`
+
+| `RISK-13`
+| Regulatory non-compliance and electromagnetic interference (EMI): the device is *not* CE-marked, FCC-compliant, or TÜV-certified, and it was never taken through any conformity assessment; EMC behavior in both directions (the controller emitting interference, and the controller being susceptible to interference from household emitters such as the projector or vacuum cleaner) is *assumed* not to be a problem, not measured
+| 2 | 3 | 6
+| Deliberate, documented non-scope: this is a one-off for a single household, not a commercial product, so CE, FCC, TÜV and similar conformity work is simply not being looked at — and the household's sole approver accepts the device as built. The mains path is inside the existing interlock and enclosure design; the ESP32 module itself is CE/FCC-certified as a component, which bounds the realistic exposure. For a *commercial* product this would be a hard gate and a real business cost line next to development costs — alongside the (here not-incurred) cost of developing an own controller board; KiCad was used on the schematics precisely to show that option and capability exist. The EMC assumption is the honest residual: it is accepted as probably-fine here, but if it could not be shown to meet requirements, it would block a commercial product.
+| *Low* — accepted for a single household; any distribution, sale, or installation in someone else's home revokes this acceptance via the re-evaluation trigger
+| `REQ-BIZ-01`, threat model scope statement, <<adr-psc-0010,ADR-0010>>
 |===
 
 == Status Summary
@@ -117,7 +124,7 @@ Residual scores are the owner's deliberate judgement, recorded in the same expli
 [cols="1,2,5"]
 |===
 | Residual | Count | IDs
-| Low | 5 | `RISK-03`, `RISK-06`, `RISK-07`, `RISK-11`, `RISK-12`
+| Low | 6 | `RISK-03`, `RISK-06`, `RISK-07`, `RISK-11`, `RISK-12`, `RISK-13`
 | Medium (accepted) | 7 | `RISK-01`, `RISK-02`, `RISK-04`, `RISK-05`, `RISK-08`, `RISK-09`, `RISK-10`
 | High / Extreme | 0 | — none remain above Medium after mitigation, *provided* the open `VER-HW-01`/`VER-HW-02` mains checks pass
 |===

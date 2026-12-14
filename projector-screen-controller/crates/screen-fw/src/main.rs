@@ -229,7 +229,12 @@ fn main() -> Result<()> {
     let _http_server = start_http_server(state.clone())?;
 
     // Start zero-dependency RFC 6762 mDNS responder (projector-screen.local + _http._tcp.local)
-    mdns::spawn_mdns_responder(state.clone());
+    // Threat model "what else": boot-time opt-out; changing the flag needs a reboot.
+    if cfg.mdns_enabled {
+        mdns::spawn_mdns_responder(state.clone());
+    } else {
+        info!("mDNS responder disabled by configuration (reboot to apply changes)");
+    }
 
     // Start optional MQTT / MQTTS client only when on LAN STA and enabled
     let mqtt = if sta_ok {

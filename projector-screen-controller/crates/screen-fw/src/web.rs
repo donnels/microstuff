@@ -274,6 +274,13 @@ fn send_unauthorized(req: Request<&mut EspHttpConnection<'_>>) -> Result<()> {
     Ok(())
 }
 
+/// Threat-model T4: disabled surfaces must look like any unknown path.
+fn send_not_found(req: Request<&mut EspHttpConnection<'_>>) -> Result<()> {
+    let mut resp = req.into_response(404, Some("Not Found"), &[])?;
+    resp.write_all(b"Not Found")?;
+    Ok(())
+}
+
 fn read_body(req: &mut Request<&mut EspHttpConnection<'_>>, limit: usize) -> Result<Vec<u8>> {
     let mut data = Vec::new();
     let mut chunk = [0u8; 512];
@@ -650,6 +657,12 @@ pub fn start_http_server(state: Arc<SharedState>) -> Result<EspHttpServer<'stati
 
                 c.mqtt_enabled = form.contains_key("mqtt_en");
                 c.mqtt_tls = form.contains_key("mqtt_tls");
+                // Threat-model T4 + mDNS toggles: checkboxes are absent when
+                // unchecked, so `contains_key` (not `unwrap_or(current)`) is
+                // what makes unchecking persist. Docs apply live; mDNS needs
+                // a reboot (hint on the settings page).
+                c.docs_enabled = form.contains_key("docs_en");
+                c.mdns_enabled = form.contains_key("mdns_en");
                 if let Some(h) = form.get("mqtt_host") {
                     c.mqtt_host = h.trim().to_string();
                 }
@@ -876,9 +889,15 @@ pub fn start_http_server(state: Arc<SharedState>) -> Result<EspHttpServer<'stati
     }
 
     // GET /openapi.json, GET /docs, GET /swagger (authenticated OpenAPI 3.0.3 + offline Swagger UI)
+    // Threat-model T4: when `docs_enabled` is off the surface does not exist —
+    // every request gets 404 (checked before auth, so the flag also hides the
+    // 401 that would confirm a handler lives here). Live effect, no reboot.
     {
         let st = state.clone();
         server.fn_handler("/openapi.json", Method::Get, move |req| -> Result<()> {
+            if !st.cfg.lock_ok().docs_enabled {
+                return send_not_found(req);
+            }
             if !is_authorized(&req, &st) {
                 return send_unauthorized(req);
             }
@@ -890,6 +909,9 @@ pub fn start_http_server(state: Arc<SharedState>) -> Result<EspHttpServer<'stati
     for path in ["/docs", "/swagger"] {
         let st = state.clone();
         server.fn_handler(path, Method::Get, move |req| -> Result<()> {
+            if !st.cfg.lock_ok().docs_enabled {
+                return send_not_found(req);
+            }
             if !is_authorized(&req, &st) {
                 return send_unauthorized(req);
             }
