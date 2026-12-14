@@ -3,6 +3,7 @@
 ifndef::bookflag[]
 :toc: right
 :toclevels: 3
+:sectnums:
 :imagesdir: images
 endif::bookflag[]
 

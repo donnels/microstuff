@@ -81,7 +81,7 @@ Each contender is evaluated honestly on price, cloud dependency, API ownership, 
 | Tier | Control Path | Failure Mode Covered
 | *Primary (P)* | Home automation (`MQTT` / `MQTTS`) | Normal daily movie-night operation from room scenes and automations.
 | *Alternate (A)* | Authenticated LAN Web UI / REST API (`http://projector-screen.local/`) | MQTT broker down, unconfigured, or bypassed from a phone browser.
-| *Contingency (C)* | Standalone captive AP (`motor-setup`, `192.168.4.1`) and physical 220VAC bypass (`SW1` / `SW2`) | LAN Wi-Fi dead (AP still works) or ESP32 dead/unpowered (`SW1`/`SW2` drive motor directly).
+| *Contingency \(C)* | Standalone captive AP (`motor-setup`, `192.168.4.1`) and physical 220VAC bypass (`SW1` / `SW2`) | LAN Wi-Fi dead (AP still works) or ESP32 dead/unpowered (`SW1`/`SW2` drive motor directly).
 | *Emergency (E)* | Household mains outage (no 220VAC) | The projector also has no power; the family looks for torches, not films. No UPS is needed on the screen controller.
 |===
 

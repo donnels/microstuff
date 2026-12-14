@@ -32,7 +32,7 @@ Final acceptance is still simple: *WAF*—watching a movie with family on a 3 m 
 | Tier | Path | What Keeps Working
 | *Primary (P)* | Home automation (`MQTT` / `MQTTS`) | Daily movie-night scenes over plaintext `:1883` or verified TLS `:8883`.
 | *Alternate (A)* | Authenticated LAN Web UI (`http://projector-screen.local/`) | Phone browser and REST API when no MQTT broker is configured or reachable.
-| *Contingency (C)* | Locked WPA2 AP (`motor-setup`) and physical `SW1`/`SW2` bypass | Screen works with zero LAN Wi-Fi (AP) and even with zero electronics (`SW1`/`SW2`).
+| *Contingency \(C)* | Locked WPA2 AP (`motor-setup`) and physical `SW1`/`SW2` bypass | Screen works with zero LAN Wi-Fi (AP) and even with zero electronics (`SW1`/`SW2`).
 | *Emergency (E)* | Household mains power outage | The projector has no mains power either—look for torches, not films.
 |===
 

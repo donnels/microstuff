@@ -74,7 +74,7 @@ Approved by *Sean Donnellan* (Owner) for the single-household deployment:
 
 . *Fail-Closed Fallback AP (`motor-setup`, WPA2-Personal):* *ENFORCED (not open).*
 ** *Design:* Fallback AP strictly requires WPA2-Personal (`8..63` char passphrase in NVS) and never fails open. Access details are written down or printed on the enclosure side via a Wi-Fi QR label (`WIFI:T:WPA;S:motor-setup;P:<pass>;;`, for example using a small label printer such as a Niimbot) so household operators with physical access can recover the screen while passers-by cannot associate or actuate the motor.
-** *Web UI in AP mode:* Once associated over WPA2, `http://192.168.4.1/` omits a redundant HTTP Basic Auth prompt for Contingency (C) usability.
+** *Web UI in AP mode:* Once associated over WPA2, `http://192.168.4.1/` omits a redundant HTTP Basic Auth prompt for Contingency \(C) usability.
 . *Cleartext LAN HTTP with Constant-Time Basic Auth on Port 80:* *ACCEPTED.*
 ** *Scope:* Trusted private household VLAN (`10.251.2.0/24`) with no WAN port forwarding.
 ** *Justification:* Avoids self-signed certificate friction on family phones and saves ESP32 TLS heap for encrypted MQTTS (`:8883` with verified CA PEM and `CONFIG_ESP_TLS_INSECURE=n`).

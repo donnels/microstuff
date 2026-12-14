@@ -166,7 +166,7 @@ When fitted, the OLED adds detail beyond the WS2812 color:
 
 === Enclosure Side Label (Locked Fallback AP Credentials & QR)
 
-To avoid ever failing open to passers-by while keeping Contingency (C) recovery effortless for the household, set a human-typeable semi-random WPA2 passphrase at provisioning time (`POST /api/ap-auth` on `/settings` or `ap-pass <pass>` over `UART0`), then write it down or print a small adhesive label (for example, a QR tag printed with a Niimbot) for the side of the enclosure:
+To avoid ever failing open to passers-by while keeping Contingency \(C) recovery effortless for the household, set a human-typeable semi-random WPA2 passphrase at provisioning time (`POST /api/ap-auth` on `/settings` or `ap-pass <pass>` over `UART0`), then write it down or print a small adhesive label (for example, a QR tag printed with a Niimbot) for the side of the enclosure:
 
 * *Wi-Fi QR payload:* `WIFI:T:WPA;S:motor-setup;P:<ap-passphrase>;;`
 * *Human-readable text lines:*

@@ -103,6 +103,13 @@ Residual scores are the owner's deliberate judgement, recorded in the same expli
 | Fallback AP strictly WPA2-Personal locked (never fails open); AP-mode web access gated by WPA2 association; enclosure side label carries the passphrase for household operators only; `SW1 = OFF` isolates the motor completely; threat model accepts physical-access attackers as household members
 | *Low* — accepted for a private household; a public or semi-public placement revokes this via the re-evaluation trigger
 | <<adr-psc-0030,ADR-0030>>, `REQ-SEC-02`, `VER-STAND-01`, `VER-CORE-04`
+
+| `RISK-12`
+| Direction-relay contact aging from dry switching: power relays are designed to switch *under load* (the arc cleans the contacts), but the series `K1` -> `K2` interlock means the direction relay `K2` always changes state with the circuit already open — it never switches under load. Dry switching lets oxide films grow on the contacts, and it is an open assumption whether light household usage ever reaches problem levels.
+| 2 | 2 | 4
+| The dry-switching behavior is the deliberate safety trade of the series interlock (<<adr-psc-0020,ADR-0020>>); a degraded `K2` does not strand the function because the `SW1`/`SW2` bypass drives the motor with the ESP32 unpowered; relay actuation is audible/visible; periodic bench re-test is in the runbook. *Proposed, not implemented:* a relay contact cleaning cycle — a few direction changes under load, only ever while the screen is legitimately moving — as calendar-free preventive maintenance, plus a *relay contact cleaning cycle load test* as a candidate verification case to add when the mains suite (`VER-HW-01`/`02`) is commissioned. Diagnostic worth taking seriously: this aging would manifest in the *direction* relay and *not* in the power relay (which always switches under load) — so `K2`-specific contact degradation is the tell.
+| *Low* — accepted; assumption to be re-evaluated at the first mains-suite commissioning
+| <<adr-psc-0020,ADR-0020>>, `RISK-10`, `VER-HW-01`, `VER-HW-02`
 |===
 
 == Status Summary
@@ -110,7 +117,7 @@ Residual scores are the owner's deliberate judgement, recorded in the same expli
 [cols="1,2,5"]
 |===
 | Residual | Count | IDs
-| Low | 4 | `RISK-03`, `RISK-06`, `RISK-07`, `RISK-11`
+| Low | 5 | `RISK-03`, `RISK-06`, `RISK-07`, `RISK-11`, `RISK-12`
 | Medium (accepted) | 7 | `RISK-01`, `RISK-02`, `RISK-04`, `RISK-05`, `RISK-08`, `RISK-09`, `RISK-10`
 | High / Extreme | 0 | — none remain above Medium after mitigation, *provided* the open `VER-HW-01`/`VER-HW-02` mains checks pass
 |===

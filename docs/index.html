@@ -807,7 +807,7 @@ A napkin sketch already solved the bare motor problem.</p>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Phone browser and REST API when no MQTT broker is configured or reachable.</p></td>
 </tr>
 <tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>Contingency &#169;</strong></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>Contingency (C)</strong></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Locked WPA2 AP (<code>motor-setup</code>) and physical <code>SW1</code>/<code>SW2</code> bypass</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Screen works with zero LAN Wi-Fi (AP) and even with zero electronics (<code>SW1</code>/<code>SW2</code>).</p></td>
 </tr>
@@ -1366,7 +1366,7 @@ When fitted, the OLED adds detail beyond the WS2812 color:</p>
 <div class="sect3">
 <h4 id="_enclosure_side_label_locked_fallback_ap_credentials_qr">5.7.3. Enclosure Side Label (Locked Fallback AP Credentials &amp; QR)</h4>
 <div class="paragraph">
-<p>To avoid ever failing open to passers-by while keeping Contingency &#169; recovery effortless for the household, set a human-typeable semi-random WPA2 passphrase at provisioning time (<code>POST /api/ap-auth</code> on <code>/settings</code> or <code>ap-pass &lt;pass&gt;</code> over <code>UART0</code>), then write it down or print a small adhesive label (for example, a QR tag printed with a Niimbot) for the side of the enclosure:</p>
+<p>To avoid ever failing open to passers-by while keeping Contingency (C) recovery effortless for the household, set a human-typeable semi-random WPA2 passphrase at provisioning time (<code>POST /api/ap-auth</code> on <code>/settings</code> or <code>ap-pass &lt;pass&gt;</code> over <code>UART0</code>), then write it down or print a small adhesive label (for example, a QR tag printed with a Niimbot) for the side of the enclosure:</p>
 </div>
 <div class="ulist">
 <ul>
@@ -1667,7 +1667,7 @@ Each contender is evaluated honestly on price, cloud dependency, API ownership, 
 <td class="tableblock halign-left valign-top"><p class="tableblock">MQTT broker down, unconfigured, or bypassed from a phone browser.</p></td>
 </tr>
 <tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>Contingency &#169;</strong></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>Contingency (C)</strong></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Standalone captive AP (<code>motor-setup</code>, <code>192.168.4.1</code>) and physical 220VAC bypass (<code>SW1</code> / <code>SW2</code>)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">LAN Wi-Fi dead (AP still works) or ESP32 dead/unpowered (<code>SW1</code>/<code>SW2</code> drive motor directly).</p></td>
 </tr>
@@ -2325,7 +2325,7 @@ Sean Donnellan is the sole owner and approver of these contracts and all risk ac
 <p><strong>Design:</strong> Fallback AP strictly requires WPA2-Personal (<code>8..63</code> char passphrase in NVS) and never fails open. Access details are written down or printed on the enclosure side via a Wi-Fi QR label (<code>WIFI:T:WPA;S:motor-setup;P:&lt;pass&gt;;;</code>, for example using a small label printer such as a Niimbot) so household operators with physical access can recover the screen while passers-by cannot associate or actuate the motor.</p>
 </li>
 <li>
-<p><strong>Web UI in AP mode:</strong> Once associated over WPA2, <code><a href="http://192.168.4.1/" class="bare">http://192.168.4.1/</a></code> omits a redundant HTTP Basic Auth prompt for Contingency &#169; usability.</p>
+<p><strong>Web UI in AP mode:</strong> Once associated over WPA2, <code><a href="http://192.168.4.1/" class="bare">http://192.168.4.1/</a></code> omits a redundant HTTP Basic Auth prompt for Contingency (C) usability.</p>
 </li>
 </ul>
 </div>
@@ -4945,6 +4945,16 @@ Residual scores are the owner&#8217;s deliberate judgement, recorded in the same
 <td class="tableblock halign-left valign-top"><p class="tableblock"><strong>Low</strong> — accepted for a private household; a public or semi-public placement revokes this via the re-evaluation trigger</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="#adr-psc-0030">ADR-0030</a>, <code>REQ-SEC-02</code>, <code>VER-STAND-01</code>, <code>VER-CORE-04</code></p></td>
 </tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>RISK-12</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Direction-relay contact aging from dry switching: power relays are designed to switch <strong>under load</strong> (the arc cleans the contacts), but the series <code>K1</code> &#8594; <code>K2</code> interlock means the direction relay <code>K2</code> always changes state with the circuit already open — it never switches under load. Dry switching lets oxide films grow on the contacts, and it is an open assumption whether light household usage ever reaches problem levels.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">2</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">2</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">4</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The dry-switching behavior is the deliberate safety trade of the series interlock (<a href="#adr-psc-0020">ADR-0020</a>); a degraded <code>K2</code> does not strand the function because the <code>SW1</code>/<code>SW2</code> bypass drives the motor with the ESP32 unpowered; relay actuation is audible/visible; periodic bench re-test is in the runbook. <strong>Proposed, not implemented:</strong> a relay contact cleaning cycle — a few direction changes under load, only ever while the screen is legitimately moving — as calendar-free preventive maintenance, plus a <strong>relay contact cleaning cycle load test</strong> as a candidate verification case to add when the mains suite (<code>VER-HW-01</code>/<code>02</code>) is commissioned. Diagnostic worth taking seriously: this aging would manifest in the <strong>direction</strong> relay and <strong>not</strong> in the power relay (which always switches under load) — so <code>K2</code>-specific contact degradation is the tell.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>Low</strong> — accepted; assumption to be re-evaluated at the first mains-suite commissioning</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="#adr-psc-0020">ADR-0020</a>, <code>RISK-10</code>, <code>VER-HW-01</code>, <code>VER-HW-02</code></p></td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -4964,8 +4974,8 @@ Residual scores are the owner&#8217;s deliberate judgement, recorded in the same
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Low</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">4</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>RISK-03</code>, <code>RISK-06</code>, <code>RISK-07</code>, <code>RISK-11</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">5</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>RISK-03</code>, <code>RISK-06</code>, <code>RISK-07</code>, <code>RISK-11</code>, <code>RISK-12</code></p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Medium (accepted)</p></td>
@@ -5183,7 +5193,7 @@ It deliberately reuses scenarios for which the <code>VERIFICATION</code> matrix 
 <div class="ulist">
 <ul>
 <li>
-<p><strong>AP-mode web access without an extra Basic Auth prompt</strong> — usability (Contingency &#169; recovery for the household) vs. security (anyone with the WPA2 passphrase has full control). Sensitivity: the acceptance collapses the moment the AP passphrase leaks; the enclosure QR label is the deliberate carrier of that risk. (<code>contracts.adoc</code> posture; <code>RISK-04</code>, <code>RISK-11</code>.)</p>
+<p><strong>AP-mode web access without an extra Basic Auth prompt</strong> — usability (Contingency (C) recovery for the household) vs. security (anyone with the WPA2 passphrase has full control). Sensitivity: the acceptance collapses the moment the AP passphrase leaks; the enclosure QR label is the deliberate carrier of that risk. (<code>contracts.adoc</code> posture; <code>RISK-04</code>, <code>RISK-11</code>.)</p>
 </li>
 <li>
 <p><strong><code>100 ms</code> power-off / direction-settle delay</strong> — safety (no simultaneous winding energization, no contact bounce through the interlock) vs. responsiveness (STOP-to-stop latency includes a <code>100 ms</code> tail). Sensitivity: shortening this constant shortens every guard but erodes the break-before-make property; it is enforced twice (core + firmware guard) precisely because it is the load-bearing constant. (<code>VER-CORE-01</code>, <code>VER-CORE-06</code>.)</p>
@@ -5221,7 +5231,7 @@ It deliberately reuses scenarios for which the <code>VERIFICATION</code> matrix 
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>R1</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">High</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">The entire physical mains suite (<code>VER-HW-01</code>..<code>04</code>) is <code>SKIPPED</code>; PACE Contingency &#169; and the interlock&#8217;s <strong>physical</strong> behavior rest on design plus host tests only.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The entire physical mains suite (<code>VER-HW-01</code>..<code>04</code>) is <code>SKIPPED</code>; PACE Contingency (C) and the interlock&#8217;s <strong>physical</strong> behavior rest on design plus host tests only.</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Commission the 220VAC harness per the dependency-ordered delivery plan (<code>contracts.adoc</code>) before calling the C tier proven; blocks <code>RISK-01</code>/<code>RISK-02</code> residual confirmation.</p></td>
 </tr>
 <tr>
@@ -6275,7 +6285,7 @@ It documents a single-household hardware system end to end — requirements, ADR
 <p><strong>What it is not:</strong> a commercial product, a reusable multi-tenant offering, or a kit. The whole thing is a prototype, never designed as one — but it was deliberately designed to go well <strong>beyond</strong> prototype phase in engineering discipline: pinned toolchain, versioned release provenance, a verification matrix, and documentation that treats the household as the customer.</p>
 </li>
 <li>
-<p><strong>Position in the portfolio:</strong> sibling repositories referenced by the ADRs (<code>wainlux-pi</code>, <code>SPARE</code>, <code>microscope-rs</code>) and the planned relocation of <code>pi-programmer/</code> into a <code>home/platforms/</code> tree show this project as one node in a longer-running personal platform effort. A recertification submission built on this repository should present it as one project among several, not as the whole submission.</p>
+<p><strong>Position in the portfolio:</strong> sibling repositories referenced by the ADRs (<code>wainlux-pi</code>, <code>SPARE</code>, <code>microscope-rs</code>) and the planned relocation of <code>pi-programmer/</code> into a <code>home/platforms/</code> tree show this project as one node in a longer-running personal platform effort.</p>
 </li>
 </ul>
 </div>
@@ -6283,19 +6293,22 @@ It documents a single-household hardware system end to end — requirements, ADR
 <div class="sect2">
 <h3 id="_project_narrative">9.2. Project Narrative</h3>
 <div class="paragraph">
-<p>The project started as Python on an ESP8266 (NodeMCU v2) with a separate external 2-channel relay module. That draft worked, but it accumulated exactly the defects that now populate the ADR context sections: hardcoded MQTT broker settings, Wi-Fi credentials overwritten on boot, and a settings endpoint that dropped the access point before answering the browser.</p>
+<p>The project started as a quick Proof of Concept: Python on an ESP8266 (NodeMCU v2) with a separate external 2-channel relay module. Interpreted languages are excellent at exactly that job — the draft was driving the screen within days, and running it early is what clarified the real requirements (persistent configuration, an access point that stays up while settings are served, MQTT that survives reboots) that now populate the ADR context sections and shaped the rewrite.</p>
 </div>
 <div class="paragraph">
 <p>A cheap replacement board changed the trajectory: the <code>ESP32_Relay_AC_X2</code> integrated carrier board with an onboard mains PSU and two 220VAC relays. Rather than buying a finished Shelly or Sonoff module at a third of the price — an option the market analysis in <code>projector-screen-controller/requirements.adoc</code> evaluates honestly and concedes on pure economics — the point of building it myself was control over the feature set, and the ability to make a 3D-printed housing that matches the projector screen housing aesthetically. That enclosure integration is explicitly <strong>not yet done</strong> (keyhole wall-mount slots remain open work, <code>VER-HW-03</code>).</p>
 </div>
 <div class="paragraph">
-<p>The project also doubles as a test bed for ideas. The most consequential one: this was the first hardware project built by <strong>vibe-coding</strong> Rust on the ESP32, where the old path would have been the Arduino IDE with C++. The bet paid off in a specific, measurable way — the pure <code>no_std</code> core (<code>crates/screen-core</code>) makes every safety invariant testable on the host in seconds, which the verification matrix exploits. Python on the ESP had been tried first and was, honestly, not my cup of tea — but it was worth the attempt for early experiments, and the failure mode of that attempt (three concrete firmware defects) became the requirement fuel for the rewrite.</p>
+<p>The project also doubles as a test bed for ideas. The most consequential one: this was the first hardware project built by <strong>vibe-coding</strong> Rust on the ESP32. The natural next step from the Python draft would have been the Arduino IDE with C++, but the comparison with Rust led to choosing Rust instead — and the two-crate structure is where that choice pays off measurably: the pure <code>no_std</code> core (<code>crates/screen-core</code>) makes every safety invariant testable on the host in seconds, which the whole verification matrix exploits. The Python draft was equally deliberate: interpreted languages are quite good for a quick start and an initial Proof of Concept, and the stability lessons from running one (reconnect behavior, configuration persistence, deterministic timing under load) are what drove the change of approach toward Rust — away from interpreted languages for the part of the system that has to be trusted.</p>
 </div>
 </div>
 <div class="sect2">
 <h3 id="_reflections_and_lessons_learned">9.3. Reflections and Lessons Learned</h3>
 <div class="ulist">
 <ul>
+<li>
+<p><strong>Pick the language for the stability target, not the starting line.</strong> Python carried the quick start and the first Proof of Concept — its strength — and the lessons learned there about stability led to a deliberate change of approach toward Rust and away from interpreted languages for the firmware. C++ would have been the next step; the comparison with Rust is what decided it.</p>
+</li>
 <li>
 <p><strong>The hardware decision carried the architecture.</strong> Moving from ESP8266 + external relay to the integrated ESP32 carrier board unlocked native NVS, HTTP server, OTA rollback, and a UART CLI (<a href="#adr-psc-0010">ADR-0010</a>). The lesson: platform selection is an architecture decision, not procurement.</p>
 </li>
@@ -6415,10 +6428,10 @@ It documents a single-household hardware system end to end — requirements, ADR
 <p><strong>Sketch the state machine before wiring.</strong> The interlock timing constants (<code>100 ms</code> settle, <code>1000 ms</code> reversal guard) were correct on paper before the first relay click only because the earlier draft had already burned the lesson; the sequence should have been state machine &#8594; host tests &#8594; schematic &#8594; solder, every time.</p>
 </li>
 <li>
-<p><strong>Budget for credential hygiene and labelling from day one.</strong> Serial-derived or label-printed credentials (the enclosure QR tag, the rotated AP passphrase) arrived late in the design; provisioning and the Niimbot-style label workflow should have been a line item in the first hardware order, not a Step 7 afterthought.</p>
+<p><strong>Budget for credential hygiene and labelling from day one.</strong> Serial-derived or label-printed credentials (the enclosure QR tag, the rotated AP passphrase) arrived late in the design; provisioning and the Niimbot-style label workflow should have been a line item in the first days, not a Step 7 afterthought.</p>
 </li>
 <li>
-<p><strong>Commission the mains suite before calling PACE Contingency &#169; proven.</strong> The <code>SW1</code>/<code>SW2</code> bypass and the live interlock behavior are the system&#8217;s core safety claim, and their verification cases (<code>VER-HW-01</code>/<code>VER-HW-02</code>) are still <code>SKIPPED</code>. A certifier — and a household — should not be asked to trust a safety argument whose physical half is untested.</p>
+<p><strong>Commission the mains suite before calling PACE Contingency (C) proven.</strong> The <code>SW1</code>/<code>SW2</code> bypass and the live interlock behavior are the system&#8217;s core safety claim, and their verification cases (<code>VER-HW-01</code>/<code>VER-HW-02</code>) are still <code>SKIPPED</code>. A certifier — and a household — should not be asked to trust a safety argument whose physical half is untested. Testing this is as easy as wiring two switches. The initial switches had been too small a footprint.</p>
 </li>
 </ul>
 </div>
@@ -6458,7 +6471,7 @@ SOFTWARE.</pre>
 </div>
 <div id="footer">
 <div id="footer-text">
-Last updated 2026-12-14 17:31:08 UTC
+Last updated 2026-12-14 19:52:30 UTC
 </div>
 </div>
 </body>
