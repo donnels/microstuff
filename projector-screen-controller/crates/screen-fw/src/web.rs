@@ -1,6 +1,6 @@
 use crate::config::{
     clear_wifi, factory_reset, is_valid_mqtt_prefix, save_config, AppConfig, DEFAULT_MQTT_PREFIX,
-    AP_SSID, DEVICE_SERIAL,
+    AP_SSID,
 };
 use crate::hardware::{ActiveTest, HardwareTest};
 use crate::http_util::{base64_decode, parse_form, wifi_qr_payload};
@@ -892,7 +892,7 @@ pub fn start_http_server(state: Arc<SharedState>) -> Result<EspHttpServer<'stati
                         // auth_chg semantics: flag once an ADMIN password moved
                         // off its serial-derived default (banner clears).
                         if target_role == Some(Role::Admin)
-                            && password != format!("admin-{DEVICE_SERIAL}")
+                            && password != format!("admin-{}", c.device_serial)
                         {
                             c.auth_changed = true;
                         }
@@ -927,7 +927,7 @@ pub fn start_http_server(state: Arc<SharedState>) -> Result<EspHttpServer<'stati
                 let mut c = st.cfg.lock_ok();
                 match users::set_password(&mut c.users, &caller, &new_password) {
                     Ok(()) => {
-                        if role == Role::Admin && new_password != format!("admin-{DEVICE_SERIAL}") {
+                        if role == Role::Admin && new_password != format!("admin-{}", c.device_serial) {
                             c.auth_changed = true;
                         }
                         save_config(&st.nvs, &c)?;

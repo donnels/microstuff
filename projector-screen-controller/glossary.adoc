@@ -107,6 +107,9 @@ Every term below is used somewhere in this repository.
 | partitions.csv
 | The ESP32 flash partition table (here: two OTA slots, NVS at `0x9000`, 24 KB).
 
+| Provisioning (device serial)
+| The one-time act of giving a device its identity: the serial is written once to NVS (`sernum`, seeded from the compile-time `DEVICE_SERIAL`) and printed on the enclosure label. The provisioned serial survives factory reset and OTA (`REQ-SEC-05`); only a full local flash over RX/TX erases it, which is also the only event that requires a reprinted label.
+
 | REQ / VER ID scheme
 | `REQ-<CAT>-nn` identifies requirements (categories BIZ, STAND, LTS, OPS, OTA, TEST, REL, SAFE, HW, FUNC, SEC); `VER-<SUITE>-nn` identifies verification cases (CORE, STAND, WIFI, OTA, MQTT, HW). Every VER case cites its REQ/ADR trace.
 

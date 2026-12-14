@@ -9,27 +9,28 @@ pub const NVS_NAMESPACE: &str = "screen";
 pub const DEFAULT_HOSTNAME: &str = "projector-screen";
 pub const AP_SSID: &str = "motor-setup";
 
-/// Default credentials are derived from the compile-time `DEVICE_SERIAL`
-/// (injected by `build.rs`, placeholder `20261201-0001`) instead of a shared
-/// constant, so every device ships with its own default and factory reset
-/// returns to *its* serial-derived value — never a shared secret.
-pub const DEFAULT_AP_PASS: &str = concat!("motor-", env!("DEVICE_SERIAL"));
+/// Default credentials are derived from the provisioned runtime serial
+/// (`AppConfig::device_serial`, threat model T1), NOT from a shared constant —
+/// every device ships with its own default and factory reset returns to *its*
+/// serial-derived value. The compile-time `DEVICE_SERIAL` is only the
+/// first-boot provisioning source (see `load_config`); it is never consulted
+/// again after `sernum` exists, so the enclosure label printed from the
+/// serial never stales across OTA images built with a different placeholder.
 pub const DEFAULT_WEB_USER: &str = "admin";
-pub const DEFAULT_WEB_PASS: &str = concat!("motor-", env!("DEVICE_SERIAL"));
 pub const DEFAULT_MQTT_PREFIX: &str = "projector-screen";
 pub const DEFAULT_MQTT_PORT: u16 = 1883;
 
-/// Runtime device serial (threat model T1): same value `build.rs` injects at
-/// compile time; used to seed the serial-derived default credentials.
-/// Lifecycle guarantee: the serial exists ONLY in the firmware image — it is
-/// never persisted to NVS, so factory reset cannot change or clear it and the
-/// defaults always re-seed from this same image's value. Only a new firmware
-/// image (full local flash over RX/TX, or an authenticated admin OTA) can
-/// change the serial.
+/// Compile-time device serial (injected by `build.rs`, placeholder
+/// `20261201-0001`): only the fallback/provisioning source for NVS `sernum`.
 pub const DEVICE_SERIAL: &str = env!("DEVICE_SERIAL");
 
 #[derive(Debug, Clone)]
 pub struct AppConfig {
+    /// Provisioned device identity (NVS key `sernum`, written exactly once at
+    /// first boot; see `load_config`). Every serial-derived default resolves
+    /// from this runtime value so the enclosure label printed from it never
+    /// stales across OTA or factory reset.
+    pub device_serial: String,
     pub wifi_ssid: String,
     pub wifi_pass: String,
     pub ap_pass: String,
@@ -64,9 +65,12 @@ pub struct AppConfig {
 impl Default for AppConfig {
     fn default() -> Self {
         Self {
+            // Bench/default behavior: compile-time serial. A real device
+            // overrides this from NVS `sernum` in `load_config`.
+            device_serial: DEVICE_SERIAL.to_string(),
             wifi_ssid: String::new(),
             wifi_pass: String::new(),
-            ap_pass: DEFAULT_AP_PASS.to_string(),
+            ap_pass: format!("motor-{DEVICE_SERIAL}"),
             ap_pass_changed: false,
             mqtt_enabled: false,
             mqtt_tls: false,
@@ -130,6 +134,41 @@ fn get_bool(nvs: &EspNvs<NvsDefault>, key: &str, default: bool) -> bool {
 pub fn load_config(nvs_part: &EspDefaultNvsPartition) -> Result<AppConfig> {
     let mut nvs = EspNvs::new(nvs_part.clone(), NVS_NAMESPACE, true)?;
     let mut cfg = AppConfig::default();
+
+    // Provision-once device identity (threat model T1) — resolved FIRST,
+    // before any other key, because every serial-derived default below
+    // depends on it. The serial is printed ONCE on the enclosure label.
+    // NVS is untouched by A/B OTA, so provisioning it here is what makes the
+    // label survive OTA updates; `factory_reset` deliberately does NOT list
+    // `sernum`, so it also survives factory reset. Only a full 0x0 flash over
+    // RX/TX (which erases NVS) invalidates the label.
+    let mut sernum_buf = vec![0u8; 64];
+    let runtime_serial = match nvs.get_str("sernum", &mut sernum_buf) {
+        Ok(stored) => {
+            let (serial, provisioned_now) = users::resolve_serial(stored, DEVICE_SERIAL);
+            if provisioned_now {
+                // First boot on this NVS: write the compile-time serial once.
+                // Never written anywhere else; a write failure here only means
+                // the next boot re-provisions.
+                if let Err(e) = nvs.set_str("sernum", &serial) {
+                    warn!("NVS provisioning of 'sernum' failed: {e:?}");
+                }
+            }
+            serial
+        }
+        // Never clobber a provisioned serial on a read failure: fall back to
+        // the compile-time value WITHOUT overwriting; a later successful boot
+        // reads (or re-provisions) the provisioned value.
+        Err(e) => {
+            warn!("NVS read of 'sernum' failed; using compile-time serial without provisioning: {e:?}");
+            DEVICE_SERIAL.to_string()
+        }
+    };
+    cfg.device_serial = runtime_serial.clone();
+    // All serial-derived defaults now resolve from the RUNTIME serial, so an
+    // OTA image with a different compile-time serial cannot stale the label.
+    cfg.ap_pass = format!("motor-{runtime_serial}");
+    cfg.users = users::seed_defaults(&runtime_serial);
 
     if let Some(v) = get_str(&nvs, "wifi_ssid", NVS_STR_LOAD_LEN) {
         cfg.wifi_ssid = v;
@@ -217,11 +256,14 @@ pub fn load_config(nvs_part: &EspDefaultNvsPartition) -> Result<AppConfig> {
     // it still holds the serial defaults — those are seeded anyway), then the
     // legacy keys are cleared so migration runs exactly once.
     if loaded.is_empty() {
-        loaded = users::seed_defaults(DEVICE_SERIAL);
+        loaded = users::seed_defaults(&cfg.device_serial);
     }
     if !cfg.web_user.is_empty() || !cfg.web_pass.is_empty() {
-        let is_serial_default =
-            cfg.web_user == DEFAULT_WEB_USER && cfg.web_pass == DEFAULT_WEB_PASS;
+        // Compare against the RUNTIME serial's defaults (not a compile-time
+        // constant) so a device that upgrades mid-flight still skips
+        // migration when it never changed its serial-derived credentials.
+        let is_serial_default = cfg.web_user == DEFAULT_WEB_USER
+            && cfg.web_pass == format!("motor-{}", cfg.device_serial);
         if !is_serial_default {
             users::migrate_legacy(&mut loaded, &cfg.web_user, &cfg.web_pass);
         }
@@ -252,11 +294,15 @@ pub fn save_config(nvs_part: &EspDefaultNvsPartition, cfg: &AppConfig) -> Result
     nvs.set_str("wifi_ssid", &cfg.wifi_ssid)?;
     nvs.set_str("wifi_pass", &cfg.wifi_pass)?;
     let safe_ap_pass = if screen_core::is_valid_ap_pass(&cfg.ap_pass) {
-        cfg.ap_pass.as_str()
+        cfg.ap_pass.clone()
     } else {
-        DEFAULT_AP_PASS
+        // Threat model T1: fall back to the provisioned runtime serial, never
+        // the compile-time one. Note `sernum` itself is intentionally NOT
+        // written here (or anywhere else) — it is provisioned once in
+        // `load_config` only.
+        format!("motor-{}", cfg.device_serial)
     };
-    nvs.set_str("ap_pass", safe_ap_pass)?;
+    nvs.set_str("ap_pass", &safe_ap_pass)?;
     nvs.set_u8("ap_chg", u8::from(cfg.ap_pass_changed))?;
     // Multi-user store: write the live accounts and clear any stale
     // higher-index slots left by a previously larger store. The legacy
@@ -300,6 +346,10 @@ pub fn clear_wifi(nvs_part: &EspDefaultNvsPartition) -> Result<()> {
 
 pub fn factory_reset(nvs_part: &EspDefaultNvsPartition) -> Result<()> {
     let mut nvs = EspNvs::new(nvs_part.clone(), NVS_NAMESPACE, true)?;
+    // `sernum` is deliberately ABSENT from this list: the provisioned serial
+    // is printed once on the enclosure label and must survive factory reset
+    // by design (threat model T1). Only a full 0x0 flash over RX/TX, which
+    // erases NVS, invalidates the label.
     for key in [
         "wifi_ssid",
         "wifi_pass",

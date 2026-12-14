@@ -603,6 +603,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <li><a href="#_ver_stand_03_safe_hardware_self_test_api_apitest_pass">5.15.4.3. VER-STAND-03: Safe Hardware Self-Test API (<code>/api/test/*</code>) [PASS]</a></li>
 <li><a href="#_ver_stand_04_headless_optional_oled_probe_uart0_cli_pass">5.15.4.4. VER-STAND-04: Headless Optional OLED Probe &amp; UART0 CLI [PASS]</a></li>
 <li><a href="#_ver_stand_05_external_ws2812_attached_oled_visual_check_skipped">5.15.4.5. VER-STAND-05: External WS2812 &amp; Attached OLED Visual Check [SKIPPED]</a></li>
+<li><a href="#_ver_stand_06_provisioned_serial_survives_factory_reset_and_ota_deviation">5.15.4.6. VER-STAND-06: Provisioned Serial Survives Factory Reset and OTA [DEVIATION]</a></li>
 </ul>
 </li>
 <li><a href="#ver-psc-03">5.15.5. 03 — Wi-Fi STA, mDNS, Web API &amp; Security</a>
@@ -2083,6 +2084,13 @@ Each contender is evaluated honestly on price, cloud dependency, API ownership, 
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>git status</code> &amp; repo audit</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="#adr-psc-0030">ADR-0030</a></p></td>
 </tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>REQ-SEC-05</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">MUST</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Provision the device serial exactly once in NVS at first boot (seeded from the compile-time build identity), and derive every default credential (fallback AP passphrase, default admin/user accounts) from that provisioned serial. The serial survives OTA updates and factory reset — the enclosure label is printed once and never stales; only a full local flash erasing NVS invalidates it, which requires re-provisioning and a reprinted label.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Host test of serial resolution; bench: factory reset then verify serial-derived defaults unchanged; OTA update then verify unchanged</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="#adr-psc-0030">ADR-0030</a>, threat model T1/T3</p></td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -2116,7 +2124,7 @@ Each contender is evaluated honestly on price, cloud dependency, API ownership, 
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="#adr-psc-0030">ADR-0030</a></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Captive AP Bootstrap, Authenticated Web UI, and Optional MQTT</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>REQ-BIZ-01</code>, <code>REQ-STAND-01</code>, <code>REQ-STAND-02</code>, <code>REQ-OPS-01</code>, <code>REQ-FUNC-01</code>, <code>REQ-FUNC-05</code>, <code>REQ-FUNC-06</code>, <code>REQ-HW-05</code>, <code>REQ-SEC-01</code>, <code>REQ-SEC-02</code>, <code>REQ-SEC-04</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>REQ-BIZ-01</code>, <code>REQ-STAND-01</code>, <code>REQ-STAND-02</code>, <code>REQ-OPS-01</code>, <code>REQ-FUNC-01</code>, <code>REQ-FUNC-05</code>, <code>REQ-FUNC-06</code>, <code>REQ-HW-05</code>, <code>REQ-SEC-01</code>, <code>REQ-SEC-02</code>, <code>REQ-SEC-04</code>, <code>REQ-SEC-05</code></p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="#adr-psc-0040">ADR-0040</a></p></td>
@@ -2319,7 +2327,7 @@ Sean Donnellan is the sole owner and approver of these contracts and all risk ac
 <p><strong>Runtime persistence:</strong> All mutable settings (Wi-Fi SSID/password, locked fallback AP WPA2 passphrase, Web UI user/password, MQTT host/port/TLS/user/password/CA PEM/prefix, <code>up_max_s</code>, <code>down_max_s</code>, <code>jog_ms</code>, <code>invert_direction</code>) live in ESP32 NVS (<code>0x9000</code>, <code>24 KB</code>) and survive OTA updates and reboots.</p>
 </li>
 <li>
-<p><strong>Credential ownership:</strong> Sean Donnellan owns all credentials and homelab CA material. Default credentials are serial-derived at compile time (<code>admin</code>/<code>admin-&lt;serial&gt;</code>, <code>user</code>/<code>user-&lt;serial&gt;</code>, AP passphrase <code>motor-&lt;serial&gt;</code>; the placeholder serial <code>20261201-0001</code> is deliberately guessable and is only a demonstration of the mechanism) and rotate on production cutover (rotated AP passphrase written down or printed on a side-of-box label/QR, e.g. with a small label printer). Secrets live strictly in device NVS, the physical enclosure label (AP key only), and the owner&#8217;s personal password manager—never in git. <strong>Serial lifecycle:</strong> the device serial exists only in the compiled firmware image, never in NVS — factory reset cannot change or clear it (defaults always re-seed from the running image&#8217;s serial); only a new firmware image changes it, by design a full local flash over RX/TX (provisioning) or an authenticated admin OTA.</p>
+<p><strong>Credential ownership:</strong> Sean Donnellan owns all credentials and homelab CA material. Default credentials are serial-derived at compile time (<code>admin</code>/<code>admin-&lt;serial&gt;</code>, <code>user</code>/<code>user-&lt;serial&gt;</code>, AP passphrase <code>motor-&lt;serial&gt;</code>; the placeholder serial <code>20261201-0001</code> is deliberately guessable and is only a demonstration of the mechanism) and rotate on production cutover (rotated AP passphrase written down or printed on a side-of-box label/QR, e.g. with a small label printer). Secrets live strictly in device NVS, the physical enclosure label (AP key only), and the owner&#8217;s personal password manager—never in git. <strong>Serial lifecycle:</strong> the device serial is provisioned exactly once into NVS (<code>sernum</code>) at first boot, seeded from the compile-time build identity — it survives factory reset (the key is never cleared) <strong>and</strong> OTA updates (NVS is untouched), so the enclosure label is printed once and never stales; only a full local flash over RX/TX erasing NVS invalidates it and requires re-provisioning plus a reprinted label (<code>REQ-SEC-05</code>, <code>VER-STAND-06</code>).</p>
 </li>
 <li>
 <p><strong>Backup and restore procedure:</strong></p>
@@ -2856,7 +2864,7 @@ We do not re-litigate risks the owner has already accepted; the residual-risk su
 <div class="olist arabic">
 <ol class="arabic">
 <li>
-<p><strong>Serial-derived setup credentials — IMPLEMENTED (compile-time seed).</strong> The firmware now derives both the AP passphrase and the Web UI password from a compile-time device serial (<code>DEVICE_SERIAL</code>, injected by <code>build.rs</code>; placeholder <code>20261201-0001</code>), replacing the shared <code>motor-setup</code> passphrase constant: defaults are per-device by construction, and the derivation is deterministic so every factory reset restores the same value and the label never stales. <strong>Remaining for full T1:</strong> provision a per-device serial at build time (the placeholder is deliberately guessable — it demonstrates the mechanism, it does not yet deliver the entropy), print the value on the enclosure label with the Wi-Fi QR (verified against <code>VER-HW-04</code>), and optionally switch the entropy source from compile-time constant to eFuse/MAC at first boot.</p>
+<p><strong>Serial-derived setup credentials — IMPLEMENTED (compile-time seed).</strong> The firmware now derives both the AP passphrase and the Web UI password from a compile-time device serial (<code>DEVICE_SERIAL</code>, injected by <code>build.rs</code>; placeholder <code>20261201-0001</code>), replacing the shared <code>motor-setup</code> passphrase constant: defaults are per-device by construction, and the derivation is deterministic so every factory reset restores the same value and the label never stales. <strong>Remaining for full T1:</strong> provision a <strong>real</strong> per-device serial at build time (the placeholder <code>20261201-0001</code> is deliberately guessable — it demonstrates the mechanism, it does not yet deliver the entropy; once provisioned to NVS it is immutable until a full re-flash, per the lifecycle guarantee below), print the value on the enclosure label with the Wi-Fi QR (verified against <code>VER-HW-04</code>), and optionally switch the entropy source from compile-time constant to eFuse/MAC at first boot.</p>
 </li>
 <li>
 <p><strong>Factory-reset contract extension — IMPLEMENTED.</strong> Factory reset removes the NVS keys, and the AP passphrase and Web password defaults now resolve to the serial-derived values — "factory fresh" and "factory secure" are the same operation. The <code>IO0</code> 5 s hold (Wi-Fi wipe) and the UART <code>factory-reset</code> both inherit this.</p>
@@ -2925,7 +2933,7 @@ We do not re-litigate risks the owner has already accepted; the residual-risk su
 <p><strong>Serial-seeded Web UI password — IMPLEMENTED (compile-time seed).</strong> Same <code>DEVICE_SERIAL</code> derivation as T1, restored by factory reset; since the RBAC round the seeds are the two default accounts (<code>admin</code>/<code>admin-&lt;serial&gt;</code>, <code>user</code>/<code>user-&lt;serial&gt;</code>); once a per-device serial is provisioned and printed on the enclosure label, the label carries the complete minimal recovery set: AP SSID/passphrase and the two default account passwords.</p>
 </li>
 <li>
-<p><strong>Serial lifecycle guarantee.</strong> The device serial exists <strong>only in the compiled firmware image</strong> — it is never written to NVS, so factory reset (<code>IO0</code> hold, UART command, or web endpoint) cannot change, clear, or stale it: after any reset the defaults re-seed from the same image&#8217;s serial. The serial changes <strong>only</strong> when a new firmware image is flashed — by design a full local flash over RX/TX (the provisioning act), or an authenticated admin OTA update, which carries the same trust as the firmware itself and is therefore accepted as a serial-changing path.</p>
+<p><strong>Serial lifecycle guarantee — IMPLEMENTED (provision-once).</strong> The serial is provisioned exactly once into NVS (<code>sernum</code> key) at first boot, seeded from the compile-time build identity, and every serial-derived default resolves from that provisioned value. Factory reset (<code>IO0</code> hold, UART command, or web endpoint) clears settings but <strong>never</strong> the <code>sernum</code> key; an A/B OTA update does not touch NVS at all. The enclosure label is therefore printed once and never stales — neither resets nor updates invalidate it. The serial changes <strong>only</strong> when a full local flash over RX/TX erases NVS (the re-provisioning act, which requires reprinting the label) — <code>REQ-SEC-05</code>, <code>VER-STAND-06</code>.</p>
 </li>
 <li>
 <p><strong>Rotation path.</strong> The Settings page already supports credential rotation and the firmware shows a warning banner while a default password is unrotated (<code>REQ-SEC-02</code>). Rotation overrides the label: once rotated, the label value is dead and the personal password manager is authoritative, matching the credential-ownership rule in <a href="#sec-psc-contracts">Operating Contracts</a>. We should print the <strong>initial</strong> value in a subdued "initial — rotated on &lt;date&gt;?" annotation style so an old label can never silently re-authorize.</p>
@@ -3859,9 +3867,9 @@ An unexpected system outcome is a <strong>deviation</strong>, never a test failu
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="#ver-psc-02">02 — Standalone Boot &amp; Board HW</a></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Technology (Hardware &amp; Offline Platform)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">5</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">6</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">4</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">0</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">1</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">1</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">0</p></td>
 </tr>
@@ -4263,6 +4271,31 @@ Verifies captive AP bootstrap without Wi-Fi, boot Wi-Fi scan, relay safe state, 
 </li>
 <li>
 <p><strong>Verdict:</strong> <code>SKIPPED</code></p>
+</li>
+</ul>
+</div>
+</div>
+<div class="sect4">
+<h5 id="_ver_stand_06_provisioned_serial_survives_factory_reset_and_ota_deviation">5.15.4.6. VER-STAND-06: Provisioned Serial Survives Factory Reset and OTA [DEVIATION]</h5>
+<div class="ulist">
+<ul>
+<li>
+<p><strong>Architecture:</strong> Provision-once device identity (<code>config.rs</code> <code>sernum</code> NVS key + <code>users::resolve_serial</code>, seeded from the compile-time <code>DEVICE_SERIAL</code>).</p>
+</li>
+<li>
+<p><strong>REQ / ADR:</strong> <code>REQ-SEC-05</code>, <code>ADR-0030</code>; threat model T1/T3 serial lifecycle.</p>
+</li>
+<li>
+<p><strong>Dependencies:</strong> Host test container (<code>scripts/test.sh</code>); bench board with NVS; OTA update path (<code>flash-ota.sh</code>).</p>
+</li>
+<li>
+<p><strong>Expected:</strong> First boot writes <code>sernum</code> once (from the build identity); every serial-derived default (AP passphrase <code>motor-&lt;serial&gt;</code>, default accounts <code>admin</code>/<code>admin-&lt;serial&gt;</code>, <code>user</code>/<code>user-&lt;serial&gt;</code>) resolves from the provisioned value. Factory reset clears all settings but <strong>not</strong> <code>sernum</code> — defaults re-seed from the same serial, so the enclosure label printed once stays valid. An A/B OTA update leaves NVS untouched, so the serial (and label) survive it. Only a full local <code>0x0</code> flash (erasing NVS) invalidates the serial, requiring re-provisioning and a reprinted label.</p>
+</li>
+<li>
+<p><strong>Actual:</strong> Host portion passed: <code>resolve_serial</code> unit tests (provision-once, keep-stored, never-clobber-on-error) green in <code>scripts/test.sh</code>; <code>factory_reset</code> key list verified to exclude <code>sernum</code>; NVS-across-OTA persistence is structural (OTA writes only the app slots). On-device double-check (factory reset then OTA on live hardware, defaults re-seeded from the label serial) still open — to ride along with the next bench session alongside <code>VER-HW-01</code>/<code>02</code>.</p>
+</li>
+<li>
+<p><strong>Verdict:</strong> <code>DEVIATION</code> — host-verified, on-device persistence walk pending.</p>
 </li>
 </ul>
 </div>
@@ -5518,6 +5551,10 @@ Every term below is used somewhere in this repository.</p>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The ESP32 flash partition table (here: two OTA slots, NVS at <code>0x9000</code>, 24 KB).</p></td>
 </tr>
 <tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Provisioning (device serial)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The one-time act of giving a device its identity: the serial is written once to NVS (<code>sernum</code>, seeded from the compile-time <code>DEVICE_SERIAL</code>) and printed on the enclosure label. The provisioned serial survives factory reset and OTA (<code>REQ-SEC-05</code>); only a full local flash over RX/TX erases it, which is also the only event that requires a reprinted label.</p></td>
+</tr>
+<tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock">REQ / VER ID scheme</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>REQ-&lt;CAT&gt;-nn</code> identifies requirements (categories BIZ, STAND, LTS, OPS, OTA, TEST, REL, SAFE, HW, FUNC, SEC); <code>VER-&lt;SUITE&gt;-nn</code> identifies verification cases (CORE, STAND, WIFI, OTA, MQTT, HW). Every VER case cites its REQ/ADR trace.</p></td>
 </tr>
@@ -6521,7 +6558,7 @@ It documents a single-household hardware system end to end — requirements, ADR
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Verification matrix</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>projector-screen-controller/VERIFICATION/</code> — 37 cases with a PASS/DEVIATION/SKIPPED/FAILED taxonomy, live-observed measurements, and per-case REQ/ADR citations.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>projector-screen-controller/VERIFICATION/</code> — 38 cases with a PASS/DEVIATION/SKIPPED/FAILED taxonomy, live-observed measurements, and per-case REQ/ADR citations.</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Risk register</p></td>

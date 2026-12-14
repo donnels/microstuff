@@ -27,7 +27,7 @@ An unexpected system outcome is a *deviation*, never a test failure.
 |===
 | Suite | TOGAF Architecture Domain | Total | Pass | Deviation | Skipped | Failed
 | <<ver-psc-01,01 — Core Logic & Interlock>> | Application (Pure-Rust Control Core) | 9 | 9 | 0 | 0 | 0
-| <<ver-psc-02,02 — Standalone Boot & Board HW>> | Technology (Hardware & Offline Platform) | 5 | 4 | 0 | 1 | 0
+| <<ver-psc-02,02 — Standalone Boot & Board HW>> | Technology (Hardware & Offline Platform) | 6 | 4 | 1 | 1 | 0
 | <<ver-psc-03,03 — Wi-Fi, mDNS, API & Security>> | Technology (Network, Discovery & Security) | 6 | 5 | 0 | 1 | 0
 | <<ver-psc-04,04 — A/B OTA, Serial Flash & LTS>> | Technology (Build, Deploy & Recovery) | 7 | 6 | 0 | 1 | 0
 | <<ver-psc-05,05 — MQTT, MQTTS (TLS) & Brownout>> | Application & Integration (Messaging) | 6 | 6 | 0 | 0 | 0

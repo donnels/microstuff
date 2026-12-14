@@ -114,6 +114,23 @@ pub fn seed_defaults(serial: &str) -> Vec<UserEntry> {
     ]
 }
 
+/// Resolve the provision-once device serial (threat model T1): the enclosure
+/// label is printed ONCE, so the runtime serial must never follow the
+/// compile-time value of a later OTA image. `stored` is the NVS `sernum`
+/// value (`None` = key absent; a read *error* is handled by the caller, which
+/// falls back to `compiled_in` WITHOUT overwriting). Returns
+/// `(serial, provisioned_now)`; the caller writes `sernum` exactly once when
+/// `provisioned_now` is true. Whitespace handling: leading/trailing whitespace
+/// is trimmed (accidental padding from manual provisioning), interior
+/// whitespace is preserved; a stored value that trims to empty is treated as
+/// absent and re-provisioned from `compiled_in`.
+pub fn resolve_serial(stored: Option<&str>, compiled_in: &str) -> (String, bool) {
+    match stored.map(str::trim).filter(|s| !s.is_empty()) {
+        Some(s) => (s.to_string(), false),
+        None => (compiled_in.to_string(), true),
+    }
+}
+
 /// Look up `user` and verify `pass` against that single entry with a
 /// constant-time compare (one comparison per request; username lookup is not
 /// secret — it is sent in cleartext in the header anyway).
@@ -411,5 +428,25 @@ mod tests {
             Err("invalid username (1-32 chars; A-Z a-z 0-9 _ . -)")
         );
         assert_eq!(add_user(&mut users, "a.b_c-d", "pw", Role::User), Ok(()));
+    }
+
+    #[test]
+    fn resolve_serial_provisions_once_and_never_clobbers() {
+        // Absent key -> provision the compile-time serial.
+        assert_eq!(resolve_serial(None, "S1"), ("S1".to_string(), true));
+        // Stored-but-empty (or whitespace-only) -> provision.
+        assert_eq!(resolve_serial(Some(""), "S2"), ("S2".to_string(), true));
+        assert_eq!(resolve_serial(Some("   "), "S3"), ("S3".to_string(), true));
+        // A provisioned serial always wins, unprovisioned.
+        assert_eq!(resolve_serial(Some("X"), "S4"), ("X".to_string(), false));
+        // Accidental padding is trimmed; interior whitespace is preserved.
+        assert_eq!(
+            resolve_serial(Some("  20261201-0001  "), "S5"),
+            ("20261201-0001".to_string(), false)
+        );
+        assert_eq!(
+            resolve_serial(Some("a b"), "S6"),
+            ("a b".to_string(), false)
+        );
     }
 }

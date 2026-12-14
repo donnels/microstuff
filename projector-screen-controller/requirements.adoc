@@ -171,6 +171,7 @@ Each contender is evaluated honestly on price, cloud dependency, API ownership, 
 | `REQ-SEC-02` | MUST | Never fail open on fallback AP: enforce WPA2-Personal (`8..63` printable ASCII passphrase in NVS, recorded or printed on an enclosure label/QR), allow direct HTTP access only after WPA2 association in AP mode, and display a warning banner on LAN STA if either the default Web UI password or default AP passphrase has not been rotated. | Verify WPA2 auth on `motor-setup`, AP vs STA HTTP auth, and default-credential warning banner | <<adr-psc-0030,ADR-0030>>
 | `REQ-SEC-03` | MUST | Support encrypted MQTTS (TLS port 8883) with certificate verification via custom homelab CA PEM in NVS or ESP-IDF public CA bundle, with insecure skip disabled (`CONFIG_ESP_TLS_INSECURE=n`). | Connect to TLS Mosquitto broker with custom CA | <<adr-psc-0050,ADR-0050>>
 | `REQ-SEC-04` | MUST | Never commit Wi-Fi, MQTT, Web UI passwords, or private keys to git. | `git status` & repo audit | <<adr-psc-0030,ADR-0030>>
+| `REQ-SEC-05` | MUST | Provision the device serial exactly once in NVS at first boot (seeded from the compile-time build identity), and derive every default credential (fallback AP passphrase, default admin/user accounts) from that provisioned serial. The serial survives OTA updates and factory reset — the enclosure label is printed once and never stales; only a full local flash erasing NVS invalidates it, which requires re-provisioning and a reprinted label. | Host test of serial resolution; bench: factory reset then verify serial-derived defaults unchanged; OTA update then verify unchanged | <<adr-psc-0030,ADR-0030>>, threat model T1/T3
 |===
 
 == Requirements Traceability Summary
@@ -180,7 +181,7 @@ Each contender is evaluated honestly on price, cloud dependency, API ownership, 
 | ADR | Title | Requirements Addressed
 | <<adr-psc-0010,ADR-0010>> | `ESP32_Relay_AC_X2` Platform and Optional Peripherals | `REQ-HW-01`, `REQ-STAND-03`, `REQ-SAFE-02`, `REQ-OTA-03`
 | <<adr-psc-0020,ADR-0020>> | Series Relay Hardware Interlock and Direction Inversion | `REQ-STAND-04`, `REQ-SAFE-01`, `REQ-SAFE-03`, `REQ-SAFE-04`, `REQ-SAFE-06`, `REQ-REL-01`, `REQ-HW-02`
-| <<adr-psc-0030,ADR-0030>> | Captive AP Bootstrap, Authenticated Web UI, and Optional MQTT | `REQ-BIZ-01`, `REQ-STAND-01`, `REQ-STAND-02`, `REQ-OPS-01`, `REQ-FUNC-01`, `REQ-FUNC-05`, `REQ-FUNC-06`, `REQ-HW-05`, `REQ-SEC-01`, `REQ-SEC-02`, `REQ-SEC-04`
+| <<adr-psc-0030,ADR-0030>> | Captive AP Bootstrap, Authenticated Web UI, and Optional MQTT | `REQ-BIZ-01`, `REQ-STAND-01`, `REQ-STAND-02`, `REQ-OPS-01`, `REQ-FUNC-01`, `REQ-FUNC-05`, `REQ-FUNC-06`, `REQ-HW-05`, `REQ-SEC-01`, `REQ-SEC-02`, `REQ-SEC-04`, `REQ-SEC-05`
 | <<adr-psc-0040,ADR-0040>> | Timed Travel Caps, Jog Control, and State Honesty | `REQ-SAFE-05`, `REQ-SAFE-08`, `REQ-FUNC-01`, `REQ-FUNC-02`, `REQ-OPS-01`
 | <<adr-psc-0050,ADR-0050>> | Rust (`esp-idf-svc`), A/B OTA Rollback, MQTTS, and Pinned LTS Container | `REQ-LTS-01`, `REQ-OTA-01`, `REQ-OTA-02`, `REQ-OTA-03`, `REQ-TEST-01`, `REQ-REL-01`, `REQ-FUNC-05`, `REQ-SEC-03`
 |===

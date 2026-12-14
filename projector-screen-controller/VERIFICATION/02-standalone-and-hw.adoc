@@ -54,3 +54,12 @@ Verifies captive AP bootstrap without Wi-Fi, boot Wi-Fi scan, relay safe state, 
 * *Expected:* `POST /api/test/neopixel` cycles R/G/B/W. Attached OLED reports `"oled":true` and renders live state plus `OLED TEST OK`.
 * *Actual:* Skipped — pin headers not yet soldered on `303E32AC210` (initial serial flash used hand-held jumper wires).
 * *Verdict:* `SKIPPED`
+
+== VER-STAND-06: Provisioned Serial Survives Factory Reset and OTA [DEVIATION]
+
+* *Architecture:* Provision-once device identity (`config.rs` `sernum` NVS key + `users::resolve_serial`, seeded from the compile-time `DEVICE_SERIAL`).
+* *REQ / ADR:* `REQ-SEC-05`, `ADR-0030`; threat model T1/T3 serial lifecycle.
+* *Dependencies:* Host test container (`scripts/test.sh`); bench board with NVS; OTA update path (`flash-ota.sh`).
+* *Expected:* First boot writes `sernum` once (from the build identity); every serial-derived default (AP passphrase `motor-<serial>`, default accounts `admin`/`admin-<serial>`, `user`/`user-<serial>`) resolves from the provisioned value. Factory reset clears all settings but *not* `sernum` — defaults re-seed from the same serial, so the enclosure label printed once stays valid. An A/B OTA update leaves NVS untouched, so the serial (and label) survive it. Only a full local `0x0` flash (erasing NVS) invalidates the serial, requiring re-provisioning and a reprinted label.
+* *Actual:* Host portion passed: `resolve_serial` unit tests (provision-once, keep-stored, never-clobber-on-error) green in `scripts/test.sh`; `factory_reset` key list verified to exclude `sernum`; NVS-across-OTA persistence is structural (OTA writes only the app slots). On-device double-check (factory reset then OTA on live hardware, defaults re-seeded from the label serial) still open — to ride along with the next bench session alongside `VER-HW-01`/`02`.
+* *Verdict:* `DEVIATION` — host-verified, on-device persistence walk pending.
