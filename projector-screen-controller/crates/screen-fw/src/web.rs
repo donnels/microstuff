@@ -124,44 +124,44 @@ pub struct SharedState {
     /// Uptime-ms until which the rate-limit LED flash window is active.
     /// (Mutex, not AtomicU64: the ESP32 target exports no 64-bit atomics.)
     pub rate_limited_until_ms: Mutex<u64>,
+    /// Command-gate rejection events originating on the MQTT path. The MQTT
+    /// event thread cannot reach `publish_status` (the handle owning that
+    /// connection does not exist yet), so it parks them here; the main loop
+    /// drains and publishes them on `<prefix>/status` (no new task/thread).
+    pub status_events: Mutex<Vec<String>>,
     pub start_instant: std::time::Instant,
 }
 
 impl SharedState {
+    /// THE unified command gate: every motion command from HTTP, MQTT, and
+    /// the UART CLI passes through exactly here — relay-fault latch,
+    /// rolling-window rate limit (Stop is never limited or recorded; a
+    /// rejection arms the distinct rate-limit LED flash window), then the
+    /// queue send. Admission precedes the queue send, so a command that is
+    /// admitted but fails to enqueue still consumed its rate-limit slot
+    /// (conservative, matching the screen-core limiter's admitted-command
+    /// semantics).
     pub fn enqueue_command(&self, cmd: Command) -> std::result::Result<(), &'static str> {
         if cmd != Command::Stop && self.relay_fault.lock_ok().is_some() {
             warn!("Rejected {}: relay fault latched", cmd.as_str());
             return Err("relay fault latched; reboot required");
         }
-        // Admission precedes the queue send, so a command that is admitted but
-        // fails to enqueue still consumed its rate-limit slot (conservative,
-        // matching the screen-core limiter's admitted-command semantics).
-        self.admit_rate(cmd)?;
+        if cmd != Command::Stop {
+            let now = self.uptime_ms();
+            if let Err(kind) = self.rate.lock_ok().admit(&cmd, now) {
+                warn!("Rejected {}: rate limit ({})", cmd.as_str(), kind.as_str());
+                *self.rate_limited_until_ms.lock_ok() = now + RATE_LIMIT_FLASH_MS;
+                return Err(match kind {
+                    RateRejection::JogPerMinute => "rate limited (jog_per_minute)",
+                    RateRejection::JogPerDay => "rate limited (jog_per_day)",
+                    RateRejection::TravelPerHour => "rate limited (travel_per_hour)",
+                });
+            }
+        }
         self.cmd_tx.send(cmd).map_err(|err| {
             warn!("Rejected {}: {err}", cmd.as_str());
             "command queue unavailable"
         })
-    }
-
-    /// Rate-limit admission WITHOUT the relay-fault gate or queue send: used
-    /// directly by the MQTT command path, whose pre-existing relay-fault
-    /// behavior is intentionally unchanged. Stop is never limited or recorded.
-    /// On rejection the distinct rate-limit LED flash window is armed.
-    pub fn admit_rate(&self, cmd: Command) -> std::result::Result<(), &'static str> {
-        if cmd == Command::Stop {
-            return Ok(());
-        }
-        let now = self.uptime_ms();
-        if let Err(kind) = self.rate.lock_ok().admit(&cmd, now) {
-            warn!("Rejected {}: rate limit ({})", cmd.as_str(), kind.as_str());
-            *self.rate_limited_until_ms.lock_ok() = now + RATE_LIMIT_FLASH_MS;
-            return Err(match kind {
-                RateRejection::JogPerMinute => "rate limited (jog_per_minute)",
-                RateRejection::JogPerDay => "rate limited (jog_per_day)",
-                RateRejection::TravelPerHour => "rate limited (travel_per_hour)",
-            });
-        }
-        Ok(())
     }
 
     pub fn uptime_ms(&self) -> u64 {

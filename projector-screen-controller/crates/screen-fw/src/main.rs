@@ -226,6 +226,7 @@ fn main() -> Result<()> {
         scanned_networks: Mutex::new(scanned),
         rate: Mutex::new(screen_core::rate::RateLimiter::new()),
         rate_limited_until_ms: Mutex::new(0u64),
+        status_events: Mutex::new(Vec::new()),
         start_instant: Instant::now(),
     });
 
@@ -242,7 +243,7 @@ fn main() -> Result<()> {
 
     // Start optional MQTT / MQTTS client only when on LAN STA and enabled
     let mqtt = if sta_ok {
-        match MqttHandle::start(&cfg, state.clone(), cmd_tx.clone()) {
+        match MqttHandle::start(&cfg, state.clone()) {
             Ok(h) => h,
             Err(e) => {
                 warn!("MQTT start failed (continuing standalone): {e}");
@@ -463,6 +464,17 @@ fn main() -> Result<()> {
         for ev in events {
             *state.last_event.lock_ok() = ev.to_string();
             info!("EVENT: {ev} (state={})", m_state.detailed_name());
+            if let Some(m) = mqtt.as_ref() {
+                m.publish_status(ev);
+            }
+        }
+        // Drain command-gate rejections parked by the MQTT event thread (it
+        // cannot reach publish_status itself) onto the <prefix>/status channel.
+        let rejected = {
+            let mut q = state.status_events.lock_ok();
+            std::mem::take(&mut *q)
+        };
+        for ev in &rejected {
             if let Some(m) = mqtt.as_ref() {
                 m.publish_status(ev);
             }

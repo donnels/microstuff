@@ -1,4 +1,5 @@
 use crate::config::{AppConfig, DEFAULT_HOSTNAME};
+use crate::lock::MutexExt;
 use crate::web::SharedState;
 use anyhow::Result;
 use esp_idf_svc::mqtt::client::{
@@ -10,7 +11,6 @@ use screen_core::Command;
 use std::ffi::{CStr, CString};
 use std::sync::{
     atomic::{AtomicBool, Ordering},
-    mpsc::Sender,
     Arc, Mutex,
 };
 use std::time::Duration;
@@ -28,14 +28,10 @@ pub struct MqttHandle {
 }
 
 impl MqttHandle {
-    /// `state` supplies the shared rolling-window rate limiter: MQTT commands
-    /// are admitted through the same gate as HTTP/CLI. The pre-existing
-    /// relay-fault behavior of this path is intentionally unchanged.
-    pub fn start(
-        cfg: &AppConfig,
-        state: Arc<SharedState>,
-        cmd_tx: Sender<Command>,
-    ) -> Result<Option<Self>> {
+    /// `state` owns the unified command gate: MQTT commands go through the
+    /// same `enqueue_command` path as HTTP and the UART CLI (relay-fault
+    /// latch, rolling-window rate limit, LED flash, queue send).
+    pub fn start(cfg: &AppConfig, state: Arc<SharedState>) -> Result<Option<Self>> {
         if !cfg.mqtt_enabled || cfg.mqtt_host.trim().is_empty() {
             info!("MQTT disabled or host blank; running standalone");
             return Ok(None);
@@ -127,17 +123,20 @@ impl MqttHandle {
                             if let Ok(text) = std::str::from_utf8(data) {
                                 info!("MQTT rx [{cmd_topic_cb}]: {text}");
                                 if let Some(cmd) = Command::parse(text) {
-                                    // Shared rate limiter (Stop never limited):
-                                    // rejected commands are NOT forwarded. The
-                                    // event thread has no MqttHandle yet (the
-                                    // handle owns this very connection), so the
-                                    // rejection is log-only here; the armed LED
-                                    // flash and /api/status "rate" object still
-                                    // reflect it.
-                                    if let Err(err) = state_cb.admit_rate(cmd) {
-                                        warn!("MQTT dropped {}: {err}", cmd.as_str());
-                                    } else {
-                                        let _ = cmd_tx.send(cmd);
+                                    // Unified command gate (fault latch + rate
+                                    // limit + queue send; Stop never limited).
+                                    // Rejections are logged here and parked on
+                                    // `status_events`, which the main loop
+                                    // drains onto <prefix>/status — this
+                                    // thread has no MqttHandle yet (the handle
+                                    // owns this very connection). No retry,
+                                    // no command ack.
+                                    if let Err(err) = state_cb.enqueue_command(cmd) {
+                                        warn!("MQTT rejected {}: {err}", cmd.as_str());
+                                        state_cb
+                                            .status_events
+                                            .lock_ok()
+                                            .push(format!("CMD_REJECTED {}", err));
                                     }
                                 }
                             }

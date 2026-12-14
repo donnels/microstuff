@@ -23,7 +23,7 @@ pub fn command_response(status: &str, command: &str, result: Result<(), &str>) -
         if accepted {
             200
         // Rate-limit rejections are client throttling (429), not a device
-        // fault (503); the error string is owned by web.rs (`admit_rate`).
+        // fault (503); the error string is owned by web.rs (`enqueue_command`).
         } else if result.err().is_some_and(|e| e.starts_with("rate limited")) {
             429
         } else {
