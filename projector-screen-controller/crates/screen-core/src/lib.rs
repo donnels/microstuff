@@ -9,6 +9,7 @@
 #![cfg_attr(not(test), no_std)]
 
 pub mod mdns;
+pub mod rate;
 pub mod relays;
 
 /// Constant-time byte-slice equality (for HTTP Basic Auth comparison).

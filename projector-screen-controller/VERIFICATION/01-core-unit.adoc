@@ -90,3 +90,12 @@ Verifies relay interlock invariants, timing bounds, direction inversion, command
 * *Expected:* Separate Power OFF, Direction change and Power ON by the required settle times. Failed Power OFF, Direction or Power ON must not advance shadows. Every error latches motion inhibition; only Power OFF retries remain.
 * *Actual:* Four focused guard tests pass; full core suite is 20/20. GPIO failures are simulated, not injected into a physical board.
 * *Verdict:* `PASS`
+
+== VER-CORE-10: Rolling-Windows Rate Limiter (Jog 10/min, 100/day; Travel 10/h) [PASS]
+
+* *Architecture:* Pure `screen-core` `rate::RateLimiter` (three rolling timestamp windows), enforced at the single `enqueue_command` gate in `screen-fw` (HTTP, UART) and threaded into the MQTT command path; `STOP` bypasses entirely.
+* *REQ / ADR:* `REQ-SAFE-09`, `ADR-0040`.
+* *Dependencies:* Host test container (`scripts/test.sh`); live board for the bench walk.
+* *Expected:* 10th jog in a rolling minute admitted, 11th rejected (`jog_per_minute`); 100th jog in 24 h admitted, 101st rejected (`jog_per_day`); 10th full travel in a rolling hour admitted, 11th rejected (`travel_per_hour`); counts lift automatically as timestamps age past the window; `STOP` never limited and never recorded; rejections surface as HTTP `429`, MQTT status event, and the fast magenta WS2812 pattern.
+* *Actual:* Host tests green: boundary (10th/11th), rolling recovery after the window, day-window accumulation, travel/jog window independence, `STOP` unrecorded, prune correctness. Bench walk (11 rapid jogs on live board: reject, LED pattern, auto-clear after 60 s) still to ride along with the next session alongside `VER-HW-01`/`02` and the `VER-STAND-06` on-device walk.
+* *Verdict:* `PASS` (host); bench confirmation open.

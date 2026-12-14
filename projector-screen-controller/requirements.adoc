@@ -146,6 +146,7 @@ Each contender is evaluated honestly on price, cloud dependency, API ownership, 
 | `REQ-SAFE-06` | MUST | Applying `STOP` cancels motion from any core state on that tick, preserving the 100 ms Direction hold. HTTP, MQTT and UART enqueue STOP in the shared FIFO; IO0 enqueues it after debounced release. This is not a safety-rated emergency-stop channel and has no guaranteed end-to-end bound under backlog or blocked I/O. | Host safety harness (`VER-CORE-02`, `VER-CORE-07`) & bench `IO0` tap test | <<adr-psc-0020,ADR-0020>>
 | `REQ-SAFE-07` | MUST | On any relay GPIO write error, retain the last confirmed shadow state, latch and report a fault, inhibit all digital motion and relay self-tests until reboot, and retry Power OFF without changing Direction. Software cannot prove a failed GPIO or welded relay is physically safe. | Injected write errors (`VER-CORE-09`); live fault reporting not yet commissioned | <<adr-psc-0020,ADR-0020>>
 | `REQ-SAFE-08` | MUST | Never claim physical screen position (`OPEN`/`CLOSED`) when end-stops and manual toggles are unobserved; report commanded states (`IDLE`, `MOVING_UP`, `MOVING_DOWN`, `SETTLING`). | API & MQTT payload inspection | <<adr-psc-0040,ADR-0040>>
+| `REQ-SAFE-09` | MUST | Rate-limit admitted motion commands with rolling windows — jogs `10/minute` and `100/24h`, full travels `10/hour` — uniformly across HTTP, MQTT, and UART. `STOP` is never limited or counted. A rejection is reported distinctly (HTTP `429`, MQTT status event, fast magenta WS2812 blink) and lifts automatically as timestamps age out of the windows. Rationale: bound the harm a stuck automation or repeated taps can do while normal use is untouched; the `SW1`/`SW2` bypass remains the unlimited physical path. | Host tests (`VER-CORE-10`); bench: 11 rapid jogs rejected, allowed again after the minute rolls | <<adr-psc-0040,ADR-0040>>
 |===
 
 === Hardware and Functional Requirements
@@ -182,6 +183,6 @@ Each contender is evaluated honestly on price, cloud dependency, API ownership, 
 | <<adr-psc-0010,ADR-0010>> | `ESP32_Relay_AC_X2` Platform and Optional Peripherals | `REQ-HW-01`, `REQ-STAND-03`, `REQ-SAFE-02`, `REQ-OTA-03`
 | <<adr-psc-0020,ADR-0020>> | Series Relay Hardware Interlock and Direction Inversion | `REQ-STAND-04`, `REQ-SAFE-01`, `REQ-SAFE-03`, `REQ-SAFE-04`, `REQ-SAFE-06`, `REQ-REL-01`, `REQ-HW-02`
 | <<adr-psc-0030,ADR-0030>> | Captive AP Bootstrap, Authenticated Web UI, and Optional MQTT | `REQ-BIZ-01`, `REQ-STAND-01`, `REQ-STAND-02`, `REQ-OPS-01`, `REQ-FUNC-01`, `REQ-FUNC-05`, `REQ-FUNC-06`, `REQ-HW-05`, `REQ-SEC-01`, `REQ-SEC-02`, `REQ-SEC-04`, `REQ-SEC-05`
-| <<adr-psc-0040,ADR-0040>> | Timed Travel Caps, Jog Control, and State Honesty | `REQ-SAFE-05`, `REQ-SAFE-08`, `REQ-FUNC-01`, `REQ-FUNC-02`, `REQ-OPS-01`
+| <<adr-psc-0040,ADR-0040>> | Timed Travel Caps, Jog Control, and State Honesty | `REQ-SAFE-05`, `REQ-SAFE-08`, `REQ-SAFE-09`, `REQ-FUNC-01`, `REQ-FUNC-02`, `REQ-OPS-01`
 | <<adr-psc-0050,ADR-0050>> | Rust (`esp-idf-svc`), A/B OTA Rollback, MQTTS, and Pinned LTS Container | `REQ-LTS-01`, `REQ-OTA-01`, `REQ-OTA-02`, `REQ-OTA-03`, `REQ-TEST-01`, `REQ-REL-01`, `REQ-FUNC-05`, `REQ-SEC-03`
 |===

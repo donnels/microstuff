@@ -20,7 +20,15 @@ pub fn command_response(status: &str, command: &str, result: Result<(), &str>) -
         .map(|e| format!("\"error\":\"{}\",", json_escape(e)))
         .unwrap_or_default();
     (
-        if accepted { 200 } else { 503 },
+        if accepted {
+            200
+        // Rate-limit rejections are client throttling (429), not a device
+        // fault (503); the error string is owned by web.rs (`admit_rate`).
+        } else if result.err().is_some_and(|e| e.starts_with("rate limited")) {
+            429
+        } else {
+            503
+        },
         format!(
             "{{\"ok\":{accepted},\"accepted\":{accepted},\"command\":\"{}\",{error}{}",
             json_escape(command),
@@ -59,6 +67,17 @@ mod tests {
                 "{{\"ok\":false,\"accepted\":false,\"command\":\"up\",\"error\":\"{error}\",\"state\":\"IDLE\"}}"
             ));
         }
+    }
+
+    #[test]
+    fn rate_limit_rejections_return_429() {
+        let (code, body) =
+            command_response(r#"{"state":"IDLE"}"#, "jog_up", Err("rate limited (jog_per_minute)"));
+        assert_eq!(code, 429);
+        assert_eq!(
+            body,
+            r#"{"ok":false,"accepted":false,"command":"jog_up","error":"rate limited (jog_per_minute)","state":"IDLE"}"#
+        );
     }
 
     #[test]

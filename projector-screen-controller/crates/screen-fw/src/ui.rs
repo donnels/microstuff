@@ -66,12 +66,15 @@ pub fn status_json(state: &SharedState) -> String {
     let fault_json = fault
         .map(|s| format!("\"{}\"", json_escape(&s)))
         .unwrap_or_else(|| "null".into());
+    // Rolling-window allowances after pruning (jog/min, jog/day, travel/hour).
+    let (jog_min_left, jog_day_left, travel_hour_left) = state.rate.lock_ok().remaining(now);
 
     format!(
         "{{\"fault\":{fault_json},\"firmware_sha256\":\"{}\",\"state\":\"{st_det}\",\"mqtt_state\":\"{st_mqtt}\",\"remaining_ms\":{rem},\
 \"last_event\":\"{}\",\"ap_mode\":{ap},\"ap_locked\":true,\"ip\":\"{}\",\"mqtt\":\"{mqtt_str}\",\
 \"up_max_s\":{},\"down_max_s\":{},\"jog_ms\":{},\"invert_dir\":{},\
-\"oled\":{},\"auth_changed\":{},\"ap_pass_changed\":{},\"ota_slot\":\"{}\",\"uptime_s\":{},\"test_active\":\"{test_str}\"}}",
+\"oled\":{},\"auth_changed\":{},\"ap_pass_changed\":{},\"ota_slot\":\"{}\",\"uptime_s\":{},\"test_active\":\"{test_str}\",\
+\"rate\":{{\"jog_per_min_left\":{},\"jog_per_day_left\":{},\"travel_per_hour_left\":{}}}}}",
         state.firmware_sha256,
         json_escape(&ev),
         json_escape(&ip),
@@ -83,7 +86,10 @@ pub fn status_json(state: &SharedState) -> String {
         cfg.auth_changed,
         cfg.ap_pass_changed,
         json_escape(&slot),
-        now / 1000
+        now / 1000,
+        jog_min_left,
+        jog_day_left,
+        travel_hour_left,
     )
 }
 

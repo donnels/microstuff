@@ -299,6 +299,22 @@ pub fn test_dir_relay_pulse(elapsed_ms: u64) -> bool {
     (200..600).contains(&elapsed_ms)
 }
 
+/// Rate-limit flash window: fast magenta WS2812 blink — distinct from moving
+/// (200 ms blue/yellow), settle (120 ms cyan), AP pulse (orange), no-Wi-Fi
+/// (250 ms red), idle (solid green), and fault (solid red) patterns.
+pub fn rate_limit_rgb(ms: u64) -> (u8, u8, u8) {
+    if (ms / 100) % 2 == 0 {
+        (255, 0, 255)
+    } else {
+        (0, 0, 0)
+    }
+}
+
+/// Rate-limit board-LED strobe, phase-matched to [`rate_limit_rgb`].
+pub fn rate_limit_board_led(ms: u64) -> bool {
+    (ms / 100) % 2 == 0
+}
+
 pub fn indicator_rgb(state: MotionState, ap_mode: bool, wifi_up: bool) -> (u8, u8, u8) {
     match state {
         MotionState::MovingUp => (0, 0, 255),

@@ -50,7 +50,7 @@ The project also doubles as a test bed for ideas. The most consequential one: th
 | Requirements specification | `projector-screen-controller/requirements.adoc` — numbered, prioritized, verification-linked requirements plus the market trade-off analysis.
 | Operating contracts | `projector-screen-controller/contracts.adoc` — command priority, health/readiness, API versioning, backup/restore, explicit security posture with owner sign-off, and the dependency-ordered delivery plan.
 | ADRs | `projector-screen-controller/adr/` — five accepted decisions, each now with options considered and REQ/VER traces.
-| Verification matrix | `projector-screen-controller/VERIFICATION/` — 38 cases with a PASS/DEVIATION/SKIPPED/FAILED taxonomy, live-observed measurements, and per-case REQ/ADR citations.
+| Verification matrix | `projector-screen-controller/VERIFICATION/` — 39 cases with a PASS/DEVIATION/SKIPPED/FAILED taxonomy, live-observed measurements, and per-case REQ/ADR citations.
 | Risk register | `projector-screen-controller/risk-register.adoc` — 11 risks, 5x5 scoring, residual acceptance by the owner, re-evaluation trigger.
 | Architecture evaluation | `projector-screen-controller/architecture-evaluation.adoc` — mini-ATAM: ten scenarios with measured responses, decision mapping, trade-off and sensitivity points, and a scope statement naming its own bias.
 | Glossary | `projector-screen-controller/glossary.adoc` — reference material for reviewers unfamiliar with ESP-IDF, MQTT, or German household electrics.

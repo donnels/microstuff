@@ -47,7 +47,7 @@ pub const OPENAPI_JSON: &str = r##"{
       "get": {
         "tags": ["Health"],
         "summary": "Full controller status",
-        "description": "Returns commanded state, remaining timer, IP, MQTT state, timing config, OLED presence, active test, OTA slot, firmware_sha256 and latched relay fault.",
+        "description": "Returns commanded state, remaining timer, IP, MQTT state, timing config, OLED presence, active test, OTA slot, firmware_sha256, latched relay fault, and a \"rate\" object {\"jog_per_min_left\":n,\"jog_per_day_left\":n,\"travel_per_hour_left\":n} with the rolling-window allowances after pruning (STOP is never limited or counted).",
         "responses": {
           "200": { "description": "Full status JSON" },
           "401": { "description": "Basic Auth required on LAN STA" }
@@ -58,9 +58,10 @@ pub const OPENAPI_JSON: &str = r##"{
       "post": {
         "tags": ["Motion"],
         "summary": "Drive screen UP",
-        "description": "Enforces 100 ms direction settle and 1000 ms reversal guard; auto-stops at up_max_s.",
+        "description": "Enforces 100 ms direction settle and 1000 ms reversal guard; auto-stops at up_max_s. Rate limited to 10 per rolling hour.",
         "responses": {
           "200": { "description": "Enqueued, not completed; existing status fields retained", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CommandAcknowledgement" } } } },
+          "429": { "description": "Rate limit (travel_per_hour); ok=false, accepted=false" },
           "503": { "description": "Relay fault or disconnected queue; accepted=false" }
         }
       }
@@ -69,9 +70,10 @@ pub const OPENAPI_JSON: &str = r##"{
       "post": {
         "tags": ["Motion"],
         "summary": "Drive screen DOWN",
-        "description": "Enforces 100 ms direction settle and 1000 ms reversal guard; auto-stops at down_max_s.",
+        "description": "Enforces 100 ms direction settle and 1000 ms reversal guard; auto-stops at down_max_s. Rate limited to 10 per rolling hour.",
         "responses": {
           "200": { "description": "Enqueued, not completed; existing status fields retained", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CommandAcknowledgement" } } } },
+          "429": { "description": "Rate limit (travel_per_hour); ok=false, accepted=false" },
           "503": { "description": "Relay fault or disconnected queue; accepted=false" }
         }
       }
@@ -91,9 +93,10 @@ pub const OPENAPI_JSON: &str = r##"{
       "post": {
         "tags": ["Motion"],
         "summary": "Timed JOG UP pulse",
-        "description": "Moves screen UP for configured jog_ms then stops automatically.",
+        "description": "Moves screen UP for configured jog_ms then stops automatically. Rate limited to 10 per rolling minute and 100 per rolling 24 h.",
         "responses": {
           "200": { "description": "Jog enqueued, not completed", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CommandAcknowledgement" } } } },
+          "429": { "description": "Rate limit (jog_per_minute or jog_per_day); ok=false, accepted=false" },
           "503": { "description": "Relay fault or disconnected queue; accepted=false" }
         }
       }
@@ -102,9 +105,10 @@ pub const OPENAPI_JSON: &str = r##"{
       "post": {
         "tags": ["Motion"],
         "summary": "Timed JOG DOWN pulse",
-        "description": "Moves screen DOWN for configured jog_ms then stops automatically.",
+        "description": "Moves screen DOWN for configured jog_ms then stops automatically. Rate limited to 10 per rolling minute and 100 per rolling 24 h.",
         "responses": {
           "200": { "description": "Jog enqueued, not completed", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CommandAcknowledgement" } } } },
+          "429": { "description": "Rate limit (jog_per_minute or jog_per_day); ok=false, accepted=false" },
           "503": { "description": "Relay fault or disconnected queue; accepted=false" }
         }
       }
@@ -131,6 +135,7 @@ pub const OPENAPI_JSON: &str = r##"{
         "responses": {
           "200": { "description": "Command enqueued, not completed", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CommandAcknowledgement" } } } },
           "400": { "description": "Unknown command" },
+          "429": { "description": "Rolling-window rate limit hit; error is one of jog_per_minute, jog_per_day, travel_per_hour; ok=false, accepted=false" },
           "503": { "description": "Relay fault or disconnected queue; accepted=false" }
         }
       }

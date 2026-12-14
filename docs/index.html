@@ -594,6 +594,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <li><a href="#_ver_core_07_stop_opposite_command_cannot_bypass_1_s_guard_pass">5.15.3.7. VER-CORE-07: <code>STOP</code> + Opposite Command Cannot Bypass 1 s Guard [PASS]</a></li>
 <li><a href="#_ver_core_08_hard_maximum_continuous_energized_time_ceiling_pass">5.15.3.8. VER-CORE-08: Hard Maximum Continuous Energized Time Ceiling [PASS]</a></li>
 <li><a href="#_ver_core_09_gpio_error_latch_and_confirmed_write_guard_pass">5.15.3.9. VER-CORE-09: GPIO Error Latch and Confirmed Write Guard [PASS]</a></li>
+<li><a href="#_ver_core_10_rolling_windows_rate_limiter_jog_10min_100day_travel_10h_pass">5.15.3.10. VER-CORE-10: Rolling-Windows Rate Limiter (Jog 10/min, 100/day; Travel 10/h) [PASS]</a></li>
 </ul>
 </li>
 <li><a href="#ver-psc-02">5.15.4. 02 — Standalone Boot, Board Hardware &amp; Serial CLI</a>
@@ -1961,6 +1962,13 @@ Each contender is evaluated honestly on price, cloud dependency, API ownership, 
 <td class="tableblock halign-left valign-top"><p class="tableblock">API &amp; MQTT payload inspection</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="#adr-psc-0040">ADR-0040</a></p></td>
 </tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>REQ-SAFE-09</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">MUST</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Rate-limit admitted motion commands with rolling windows — jogs <code>10/minute</code> and <code>100/24h</code>, full travels <code>10/hour</code> — uniformly across HTTP, MQTT, and UART. <code>STOP</code> is never limited or counted. A rejection is reported distinctly (HTTP <code>429</code>, MQTT status event, fast magenta WS2812 blink) and lifts automatically as timestamps age out of the windows. Rationale: bound the harm a stuck automation or repeated taps can do while normal use is untouched; the <code>SW1</code>/<code>SW2</code> bypass remains the unlimited physical path.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Host tests (<code>VER-CORE-10</code>); bench: 11 rapid jogs rejected, allowed again after the minute rolls</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="#adr-psc-0040">ADR-0040</a></p></td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -2129,7 +2137,7 @@ Each contender is evaluated honestly on price, cloud dependency, API ownership, 
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="#adr-psc-0040">ADR-0040</a></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Timed Travel Caps, Jog Control, and State Honesty</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>REQ-SAFE-05</code>, <code>REQ-SAFE-08</code>, <code>REQ-FUNC-01</code>, <code>REQ-FUNC-02</code>, <code>REQ-OPS-01</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>REQ-SAFE-05</code>, <code>REQ-SAFE-08</code>, <code>REQ-SAFE-09</code>, <code>REQ-FUNC-01</code>, <code>REQ-FUNC-02</code>, <code>REQ-OPS-01</code></p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="#adr-psc-0050">ADR-0050</a></p></td>
@@ -2259,7 +2267,7 @@ Sean Donnellan is the sole owner and approver of these contracts and all risk ac
 <div class="ulist">
 <ul>
 <li>
-<p><strong>HTTP REST (<code>/api/up</code>, <code>/api/down</code>, <code>/api/stop</code>, <code>/api/jog/up</code>, <code>/api/jog/down</code>, <code>/api/command</code>):</strong> Synchronous enqueue acknowledgement returning <code>200 OK</code> JSON (<code>ok:true</code>, <code>accepted:true</code>, canonical <code>command</code>, current <code>state</code>, and all existing status fields). It does not promise execution or completed movement. Returns <code>503</code> with <code>ok:false</code>, <code>accepted:false</code> and <code>error</code> if the queue is disconnected or a latched relay fault rejects motion. STOP remains enqueueable during a fault. Returns <code>401 Unauthorized</code> without valid Basic Auth on LAN STA and <code>400 Bad Request</code> for unknown commands. Relay self-tests return <code>409 Conflict</code> while not <code>IDLE</code> or after a fault.</p>
+<p><strong>HTTP REST (<code>/api/up</code>, <code>/api/down</code>, <code>/api/stop</code>, <code>/api/jog/up</code>, <code>/api/jog/down</code>, <code>/api/command</code>):</strong> Synchronous enqueue acknowledgement returning <code>200 OK</code> JSON (<code>ok:true</code>, <code>accepted:true</code>, canonical <code>command</code>, current <code>state</code>, and all existing status fields). It does not promise execution or completed movement. Returns <code>503</code> with <code>ok:false</code>, <code>accepted:false</code> and <code>error</code> if the queue is disconnected or a latched relay fault rejects motion. STOP remains enqueueable during a fault and is never rate-limited (<code>REQ-SAFE-09</code>); motion commands are rate-limited with rolling windows (jogs 10/min and 100/day, travels 10/h) across HTTP, MQTT, and UART, and a rate rejection returns <code>429</code> with a distinct error plus a 3 s fast magenta WS2812 indication. Returns <code>401 Unauthorized</code> without valid Basic Auth on LAN STA and <code>400 Bad Request</code> for unknown commands. Relay self-tests return <code>409 Conflict</code> while not <code>IDLE</code> or after a fault.</p>
 </li>
 <li>
 <p><strong>MQTT (<code>&lt;prefix&gt;/command</code>):</strong> Asynchronous. Accepted transitions publish an event string on <code>&lt;prefix&gt;/status</code> (<code>UP</code>, <code>DOWN</code>, <code>JOG_UP</code>, <code>JOG_DOWN</code>, <code>STOP</code>, <code>TIMEOUT_UP</code>, <code>TIMEOUT_DOWN</code>, <code>JOG_DONE</code>, <code>REVERSING_GUARD</code>) and update retained <code>&lt;prefix&gt;/state</code> (<code>IDLE</code>, <code>MOVING_UP</code>, <code>MOVING_DOWN</code>, <code>SETTLING</code>). Invalid payloads are ignored and logged.</p>
@@ -2962,7 +2970,7 @@ We do not re-litigate risks the owner has already accepted; the residual-risk su
 <p><strong>OTA firmware upload abuse (B1/B6).</strong> <code>/update</code> is Basic-authenticated, but in AP mode the UI omits Basic auth by contract, so AP association equals firmware-write capability — accepted risk, owner-enumerated. A malicious uploaded image is a full device compromise: it holds the relays, the stored credentials, and the LAN presence. Partial mitigations that already exist: the A/B rollback bootloader reverts an image that panics or hangs before the boot-confirmation gate (<code>VER-OTA-02..04</code>), and <code>flash-ota.sh</code> identity checks bind upgrades to the running slot. Residual: rollback proves the image <strong>boots</strong>, not that it is <strong>ours</strong>; image signing is the unimplemented hardening step.</p>
 </li>
 <li>
-<p><strong>MQTT as an untrusted command source (B3).</strong> Any client with broker credentials can publish <code>&lt;prefix&gt;/command</code>; there is no client-certificate authentication and no nonce or freshness binding, so a recorded command replays forever. The real control is the motor state machine — reversal guard, 100 ms power-off settle, energized-time cap — which bounds what any command, replayed or fresh, can do physically. That is why the safety contract, not the transport, is the trust anchor for B3.</p>
+<p><strong>MQTT as an untrusted command source (B3).</strong> Any client with broker credentials can publish <code>&lt;prefix&gt;/command</code>; there is no client-certificate authentication and no nonce or freshness binding, so a recorded command replays forever. The real controls are the motor state machine — reversal guard, 100 ms power-off settle, energized-time cap — plus the rolling-windows rate limiter (<code>REQ-SAFE-09</code>: jogs 10/min and 100/day, travels 10/h; <code>STOP</code> never limited), which bounds how <strong>often</strong> any command source — replayed or fresh, HTTP or MQTT — can act. Together they bound both what a command can do and how often it can do it. That is why the safety contract, not the transport, is the trust anchor for B3.</p>
 </li>
 <li>
 <p><strong>UART0 CLI (B4).</strong> Physical access inroad: reads and writes the full configuration over serial with no authentication, including <code>factory-reset</code>. Accepted as the recovery path of last resort; the enclosure is the access control.</p>
@@ -3858,8 +3866,8 @@ An unexpected system outcome is a <strong>deviation</strong>, never a test failu
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><a href="#ver-psc-01">01 — Core Logic &amp; Interlock</a></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Application (Pure-Rust Control Core)</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">9</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">9</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">10</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">10</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">0</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">0</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">0</p></td>
@@ -4139,6 +4147,31 @@ Verifies relay interlock invariants, timing bounds, direction inversion, command
 </li>
 <li>
 <p><strong>Verdict:</strong> <code>PASS</code></p>
+</li>
+</ul>
+</div>
+</div>
+<div class="sect4">
+<h5 id="_ver_core_10_rolling_windows_rate_limiter_jog_10min_100day_travel_10h_pass">5.15.3.10. VER-CORE-10: Rolling-Windows Rate Limiter (Jog 10/min, 100/day; Travel 10/h) [PASS]</h5>
+<div class="ulist">
+<ul>
+<li>
+<p><strong>Architecture:</strong> Pure <code>screen-core</code> <code>rate::RateLimiter</code> (three rolling timestamp windows), enforced at the single <code>enqueue_command</code> gate in <code>screen-fw</code> (HTTP, UART) and threaded into the MQTT command path; <code>STOP</code> bypasses entirely.</p>
+</li>
+<li>
+<p><strong>REQ / ADR:</strong> <code>REQ-SAFE-09</code>, <code>ADR-0040</code>.</p>
+</li>
+<li>
+<p><strong>Dependencies:</strong> Host test container (<code>scripts/test.sh</code>); live board for the bench walk.</p>
+</li>
+<li>
+<p><strong>Expected:</strong> 10th jog in a rolling minute admitted, 11th rejected (<code>jog_per_minute</code>); 100th jog in 24 h admitted, 101st rejected (<code>jog_per_day</code>); 10th full travel in a rolling hour admitted, 11th rejected (<code>travel_per_hour</code>); counts lift automatically as timestamps age past the window; <code>STOP</code> never limited and never recorded; rejections surface as HTTP <code>429</code>, MQTT status event, and the fast magenta WS2812 pattern.</p>
+</li>
+<li>
+<p><strong>Actual:</strong> Host tests green: boundary (10th/11th), rolling recovery after the window, day-window accumulation, travel/jog window independence, <code>STOP</code> unrecorded, prune correctness. Bench walk (11 rapid jogs on live board: reject, LED pattern, auto-clear after 60 s) still to ride along with the next session alongside <code>VER-HW-01</code>/<code>02</code> and the <code>VER-STAND-06</code> on-device walk.</p>
+</li>
+<li>
+<p><strong>Verdict:</strong> <code>PASS</code> (host); bench confirmation open.</p>
 </li>
 </ul>
 </div>
@@ -6558,7 +6591,7 @@ It documents a single-household hardware system end to end — requirements, ADR
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Verification matrix</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>projector-screen-controller/VERIFICATION/</code> — 38 cases with a PASS/DEVIATION/SKIPPED/FAILED taxonomy, live-observed measurements, and per-case REQ/ADR citations.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>projector-screen-controller/VERIFICATION/</code> — 39 cases with a PASS/DEVIATION/SKIPPED/FAILED taxonomy, live-observed measurements, and per-case REQ/ADR citations.</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Risk register</p></td>

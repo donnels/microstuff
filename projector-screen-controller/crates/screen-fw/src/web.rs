@@ -20,6 +20,7 @@ use esp_idf_svc::nvs::EspDefaultNvsPartition;
 use esp_idf_svc::ota::EspOta;
 use esp_idf_svc::wifi::{BlockingWifi, EspWifi};
 use log::{info, warn};
+use screen_core::rate::{RateLimiter, RateRejection};
 use screen_core::{Command, MotionController, MotionState, TimingConfig};
 use std::collections::BTreeMap;
 use std::net::{Ipv4Addr, UdpSocket};
@@ -53,6 +54,8 @@ const MAX_MQTT_CRED_LEN: usize = 448;
 /// match the NVS load buffers).
 const MAX_WIFI_SSID_LEN: usize = 64;
 const MAX_WIFI_PASS_LEN: usize = 64;
+/// Duration of the distinct rate-limit LED flash window after a rejection.
+const RATE_LIMIT_FLASH_MS: u64 = 3000;
 
 #[derive(Debug, Clone)]
 pub struct ScannedNetwork {
@@ -115,6 +118,12 @@ pub struct SharedState {
     pub active_test: Mutex<Option<ActiveTest>>,
     pub wifi: Mutex<BlockingWifi<EspWifi<'static>>>,
     pub scanned_networks: Mutex<Vec<ScannedNetwork>>,
+    /// Rolling-window command rate limiter (screen-core); Stop is never
+    /// limited or recorded.
+    pub rate: Mutex<RateLimiter>,
+    /// Uptime-ms until which the rate-limit LED flash window is active.
+    /// (Mutex, not AtomicU64: the ESP32 target exports no 64-bit atomics.)
+    pub rate_limited_until_ms: Mutex<u64>,
     pub start_instant: std::time::Instant,
 }
 
@@ -124,10 +133,35 @@ impl SharedState {
             warn!("Rejected {}: relay fault latched", cmd.as_str());
             return Err("relay fault latched; reboot required");
         }
+        // Admission precedes the queue send, so a command that is admitted but
+        // fails to enqueue still consumed its rate-limit slot (conservative,
+        // matching the screen-core limiter's admitted-command semantics).
+        self.admit_rate(cmd)?;
         self.cmd_tx.send(cmd).map_err(|err| {
             warn!("Rejected {}: {err}", cmd.as_str());
             "command queue unavailable"
         })
+    }
+
+    /// Rate-limit admission WITHOUT the relay-fault gate or queue send: used
+    /// directly by the MQTT command path, whose pre-existing relay-fault
+    /// behavior is intentionally unchanged. Stop is never limited or recorded.
+    /// On rejection the distinct rate-limit LED flash window is armed.
+    pub fn admit_rate(&self, cmd: Command) -> std::result::Result<(), &'static str> {
+        if cmd == Command::Stop {
+            return Ok(());
+        }
+        let now = self.uptime_ms();
+        if let Err(kind) = self.rate.lock_ok().admit(&cmd, now) {
+            warn!("Rejected {}: rate limit ({})", cmd.as_str(), kind.as_str());
+            *self.rate_limited_until_ms.lock_ok() = now + RATE_LIMIT_FLASH_MS;
+            return Err(match kind {
+                RateRejection::JogPerMinute => "rate limited (jog_per_minute)",
+                RateRejection::JogPerDay => "rate limited (jog_per_day)",
+                RateRejection::TravelPerHour => "rate limited (travel_per_hour)",
+            });
+        }
+        Ok(())
     }
 
     pub fn uptime_ms(&self) -> u64 {

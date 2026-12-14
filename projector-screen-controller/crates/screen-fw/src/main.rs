@@ -23,7 +23,8 @@ use esp_idf_svc::nvs::EspDefaultNvsPartition;
 use esp_idf_svc::ota::EspOta;
 use esp_idf_svc::wifi::{BlockingWifi, EspWifi};
 use hardware::{
-    board_led_state, indicator_rgb, test_board_led, test_dir_relay_pulse, test_indicator_rgb,
+    board_led_state, indicator_rgb, rate_limit_board_led, rate_limit_rgb, test_board_led,
+    test_dir_relay_pulse, test_indicator_rgb,
     HardwareTest, OptionalOled, Ws2812Led,
 };
 use lock::MutexExt;
@@ -223,6 +224,8 @@ fn main() -> Result<()> {
         active_test: Mutex::new(None),
         wifi: Mutex::new(wifi),
         scanned_networks: Mutex::new(scanned),
+        rate: Mutex::new(screen_core::rate::RateLimiter::new()),
+        rate_limited_until_ms: Mutex::new(0u64),
         start_instant: Instant::now(),
     });
 
@@ -239,7 +242,7 @@ fn main() -> Result<()> {
 
     // Start optional MQTT / MQTTS client only when on LAN STA and enabled
     let mqtt = if sta_ok {
-        match MqttHandle::start(&cfg, cmd_tx.clone()) {
+        match MqttHandle::start(&cfg, state.clone(), cmd_tx.clone()) {
             Ok(h) => h,
             Err(e) => {
                 warn!("MQTT start failed (continuing standalone): {e}");
@@ -475,8 +478,12 @@ fn main() -> Result<()> {
         // 5. Update indicators (WS2812 updates only when color changes)
         let ap_mode = state.ap_mode.load(Ordering::Relaxed);
         let wifi_up = state.wifi_up.load(Ordering::Relaxed);
+        // Distinct rate-limit indication: only when inside the 3 s flash
+        // window AND no hardware test is running (tests keep precedence).
+        let rate_limited = state.uptime_ms() < *state.rate_limited_until_ms.lock_ok();
         let (r, g, b) = match running_test {
             Some((HardwareTest::NeoPixel | HardwareTest::All, el)) => test_indicator_rgb(el),
+            _ if rate_limited => rate_limit_rgb(state.uptime_ms()),
             _ => indicator_rgb(m_state, ap_mode, wifi_up),
         };
         if let Some(led) = neo.as_mut() {
@@ -484,6 +491,7 @@ fn main() -> Result<()> {
         }
         let led_on = match running_test {
             Some((HardwareTest::Led | HardwareTest::All, el)) => test_board_led(el),
+            _ if rate_limited => rate_limit_board_led(state.uptime_ms()),
             _ => board_led_state(m_state, ap_mode, wifi_up, state.start_instant.elapsed()),
         };
         let _ = board_led.set_level(led_on.into());

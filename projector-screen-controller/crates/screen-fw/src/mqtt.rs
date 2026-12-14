@@ -1,4 +1,5 @@
 use crate::config::{AppConfig, DEFAULT_HOSTNAME};
+use crate::web::SharedState;
 use anyhow::Result;
 use esp_idf_svc::mqtt::client::{
     EspMqttClient, EventPayload, LwtConfiguration, MqttClientConfiguration, QoS,
@@ -27,7 +28,14 @@ pub struct MqttHandle {
 }
 
 impl MqttHandle {
-    pub fn start(cfg: &AppConfig, cmd_tx: Sender<Command>) -> Result<Option<Self>> {
+    /// `state` supplies the shared rolling-window rate limiter: MQTT commands
+    /// are admitted through the same gate as HTTP/CLI. The pre-existing
+    /// relay-fault behavior of this path is intentionally unchanged.
+    pub fn start(
+        cfg: &AppConfig,
+        state: Arc<SharedState>,
+        cmd_tx: Sender<Command>,
+    ) -> Result<Option<Self>> {
         if !cfg.mqtt_enabled || cfg.mqtt_host.trim().is_empty() {
             info!("MQTT disabled or host blank; running standalone");
             return Ok(None);
@@ -95,6 +103,7 @@ impl MqttHandle {
         let connected_cb = connected.clone();
         let just_connected_cb = just_connected.clone();
         let cmd_topic_cb = cmd_topic.clone();
+        let state_cb = state;
 
         info!("Starting MQTT client -> {url}");
         let (client, mut conn) = EspMqttClient::new(&url, &mqtt_cfg)?;
@@ -118,7 +127,18 @@ impl MqttHandle {
                             if let Ok(text) = std::str::from_utf8(data) {
                                 info!("MQTT rx [{cmd_topic_cb}]: {text}");
                                 if let Some(cmd) = Command::parse(text) {
-                                    let _ = cmd_tx.send(cmd);
+                                    // Shared rate limiter (Stop never limited):
+                                    // rejected commands are NOT forwarded. The
+                                    // event thread has no MqttHandle yet (the
+                                    // handle owns this very connection), so the
+                                    // rejection is log-only here; the armed LED
+                                    // flash and /api/status "rate" object still
+                                    // reflect it.
+                                    if let Err(err) = state_cb.admit_rate(cmd) {
+                                        warn!("MQTT dropped {}: {err}", cmd.as_str());
+                                    } else {
+                                        let _ = cmd_tx.send(cmd);
+                                    }
                                 }
                             }
                         }
