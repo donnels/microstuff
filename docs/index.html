@@ -2319,7 +2319,7 @@ Sean Donnellan is the sole owner and approver of these contracts and all risk ac
 <p><strong>Runtime persistence:</strong> All mutable settings (Wi-Fi SSID/password, locked fallback AP WPA2 passphrase, Web UI user/password, MQTT host/port/TLS/user/password/CA PEM/prefix, <code>up_max_s</code>, <code>down_max_s</code>, <code>jog_ms</code>, <code>invert_direction</code>) live in ESP32 NVS (<code>0x9000</code>, <code>24 KB</code>) and survive OTA updates and reboots.</p>
 </li>
 <li>
-<p><strong>Credential ownership:</strong> Sean Donnellan owns all credentials and homelab CA material. Default credentials are serial-derived at compile time (<code>admin</code>/<code>admin-&lt;serial&gt;</code>, <code>user</code>/<code>user-&lt;serial&gt;</code>, AP passphrase <code>motor-&lt;serial&gt;</code>; the placeholder serial <code>20261201-0001</code> is deliberately guessable and is only a demonstration of the mechanism) and rotate on production cutover (rotated AP passphrase written down or printed on a side-of-box label/QR, e.g. with a small label printer). Secrets live strictly in device NVS, the physical enclosure label (AP key only), and the owner&#8217;s personal password manager—never in git.</p>
+<p><strong>Credential ownership:</strong> Sean Donnellan owns all credentials and homelab CA material. Default credentials are serial-derived at compile time (<code>admin</code>/<code>admin-&lt;serial&gt;</code>, <code>user</code>/<code>user-&lt;serial&gt;</code>, AP passphrase <code>motor-&lt;serial&gt;</code>; the placeholder serial <code>20261201-0001</code> is deliberately guessable and is only a demonstration of the mechanism) and rotate on production cutover (rotated AP passphrase written down or printed on a side-of-box label/QR, e.g. with a small label printer). Secrets live strictly in device NVS, the physical enclosure label (AP key only), and the owner&#8217;s personal password manager—never in git. <strong>Serial lifecycle:</strong> the device serial exists only in the compiled firmware image, never in NVS — factory reset cannot change or clear it (defaults always re-seed from the running image&#8217;s serial); only a new firmware image changes it, by design a full local flash over RX/TX (provisioning) or an authenticated admin OTA.</p>
 </li>
 <li>
 <p><strong>Backup and restore procedure:</strong></p>
@@ -2733,9 +2733,9 @@ We do not re-litigate risks the owner has already accepted; the residual-risk su
 <td class="tableblock halign-left valign-top"><p class="tableblock">Contracts: Recovery resets; <code>VER-OTA-02..04</code></p></td>
 </tr>
 <tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock">AP passphrase is a shared default (<code>motor-setup</code> PoC constant) until production rotation</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">AP passphrase is serial-derived (<code>motor-&lt;serial&gt;</code>) but its entropy is the placeholder serial until per-device provisioning</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">S</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Fail-closed WPA2 enforced (<code>8..63</code> in NVS, never open); rotation gate in delivery plan step 7</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Fail-closed WPA2 enforced (<code>8..63</code> in NVS, never open); derivation is per-device <strong>by mechanism</strong> but the compile-time serial is guessable until provisioned; rotation gate in delivery plan step 7</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><strong>Accepted pending rotation</strong></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>REQ-STAND-01</code>, <code>REQ-SEC-02</code>; T1 below</p></td>
 </tr>
@@ -2914,7 +2914,7 @@ We do not re-litigate risks the owner has already accepted; the residual-risk su
 <div class="sect4">
 <h5 id="_t3_web_ui_credentials">5.13.5.3. T3 — Web UI Credentials</h5>
 <div class="paragraph">
-<p><strong>Scenario.</strong> Same persona and path as T1/T2, targeting the <code>admin:start</code> PoC credential class: a shared, guessable default that survives until someone rotates it.</p>
+<p><strong>Scenario.</strong> Same persona and path as T1/T2, targeting the serial-default credential class: guessable until a per-device serial is provisioned, and it survives until someone rotates it.</p>
 </div>
 <div class="paragraph">
 <p><strong>Recommended controls — status as of the serial-derivation round:</strong></p>
@@ -2922,7 +2922,10 @@ We do not re-litigate risks the owner has already accepted; the residual-risk su
 <div class="olist arabic">
 <ol class="arabic">
 <li>
-<p><strong>Serial-seeded Web UI password — IMPLEMENTED (compile-time seed).</strong> Same <code>DEVICE_SERIAL</code> derivation as T1, restored by factory reset; once a per-device serial is provisioned and printed on the enclosure label, the label carries the complete minimal recovery set: AP SSID/passphrase and Web user/password.</p>
+<p><strong>Serial-seeded Web UI password — IMPLEMENTED (compile-time seed).</strong> Same <code>DEVICE_SERIAL</code> derivation as T1, restored by factory reset; since the RBAC round the seeds are the two default accounts (<code>admin</code>/<code>admin-&lt;serial&gt;</code>, <code>user</code>/<code>user-&lt;serial&gt;</code>); once a per-device serial is provisioned and printed on the enclosure label, the label carries the complete minimal recovery set: AP SSID/passphrase and the two default account passwords.</p>
+</li>
+<li>
+<p><strong>Serial lifecycle guarantee.</strong> The device serial exists <strong>only in the compiled firmware image</strong> — it is never written to NVS, so factory reset (<code>IO0</code> hold, UART command, or web endpoint) cannot change, clear, or stale it: after any reset the defaults re-seed from the same image&#8217;s serial. The serial changes <strong>only</strong> when a new firmware image is flashed — by design a full local flash over RX/TX (the provisioning act), or an authenticated admin OTA update, which carries the same trust as the firmware itself and is therefore accepted as a serial-changing path.</p>
 </li>
 <li>
 <p><strong>Rotation path.</strong> The Settings page already supports credential rotation and the firmware shows a warning banner while a default password is unrotated (<code>REQ-SEC-02</code>). Rotation overrides the label: once rotated, the label value is dead and the personal password manager is authoritative, matching the credential-ownership rule in <a href="#sec-psc-contracts">Operating Contracts</a>. We should print the <strong>initial</strong> value in a subdued "initial — rotated on &lt;date&gt;?" annotation style so an old label can never silently re-authorize.</p>

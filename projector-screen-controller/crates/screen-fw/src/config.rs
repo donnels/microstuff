@@ -21,6 +21,11 @@ pub const DEFAULT_MQTT_PORT: u16 = 1883;
 
 /// Runtime device serial (threat model T1): same value `build.rs` injects at
 /// compile time; used to seed the serial-derived default credentials.
+/// Lifecycle guarantee: the serial exists ONLY in the firmware image — it is
+/// never persisted to NVS, so factory reset cannot change or clear it and the
+/// defaults always re-seed from this same image's value. Only a new firmware
+/// image (full local flash over RX/TX, or an authenticated admin OTA) can
+/// change the serial.
 pub const DEVICE_SERIAL: &str = env!("DEVICE_SERIAL");
 
 #[derive(Debug, Clone)]

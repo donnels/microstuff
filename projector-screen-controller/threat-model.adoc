@@ -50,7 +50,7 @@ We do not re-litigate risks the owner has already accepted; the residual-risk su
 | CSRF from a malicious same-LAN browser page driving `/api/up` (Basic auth is ambient) | T | No CSRF token; Basic-auth browser prompts make drive-by POSTs plausible on the VLAN | *Accepted, owner-enumerated* | Residual risk table
 | Online brute force of the Basic credential; no rate limit or lockout | S | Constant-time compare only; trusted-VLAN assumption; warning banner until rotated (`REQ-SEC-02`) | *Accepted, owner-enumerated* | `REQ-SEC-01/02`
 | OTA upload abuse: authenticated on B1 but reachable unauthenticated-adjacent in AP mode (B2 omits Basic auth by contract), so AP association equals firmware-write capability | T | WPA2-locked AP, credential on label; A/B rollback bootloader reverts a crashing image | *Accepted, owner-enumerated* | Contracts: Recovery resets; `VER-OTA-02..04`
-| AP passphrase is a shared default (`motor-setup` PoC constant) until production rotation | S | Fail-closed WPA2 enforced (`8..63` in NVS, never open); rotation gate in delivery plan step 7 | *Accepted pending rotation* | `REQ-STAND-01`, `REQ-SEC-02`; T1 below
+| AP passphrase is serial-derived (`motor-<serial>`) but its entropy is the placeholder serial until per-device provisioning | S | Fail-closed WPA2 enforced (`8..63` in NVS, never open); derivation is per-device *by mechanism* but the compile-time serial is guessable until provisioned; rotation gate in delivery plan step 7 | *Accepted pending rotation* | `REQ-STAND-01`, `REQ-SEC-02`; T1 below
 | Captive-portal DNS (B2) answers every A query with `192.168.4.1`, so an associated client is steered to the device portal regardless of typed URL | S / I | Deliberate usability behavior of `spawn_captive_dns`; scoped to AP-association clients | *Accepted design property* | December audit (captive DNS)
 | Evil-twin `motor-setup` during bootstrap harvests the Wi-Fi password the user types | S | None today (SSID/passphrase are owner-chosen, predictable) | *Residual* | T1 below
 | STA-mode deauth + evil-twin of the home SSID captures the household Wi-Fi passphrase on reconnect attempts | S | ESP-IDF station retries are stock behavior; no WPA3 | *Residual* | Additional threats
@@ -103,11 +103,12 @@ We do not re-litigate risks the owner has already accepted; the residual-risk su
 
 === T3 — Web UI Credentials
 
-*Scenario.* Same persona and path as T1/T2, targeting the `admin:start` PoC credential class: a shared, guessable default that survives until someone rotates it.
+*Scenario.* Same persona and path as T1/T2, targeting the serial-default credential class: guessable until a per-device serial is provisioned, and it survives until someone rotates it.
 
 *Recommended controls — status as of the serial-derivation round:*
 
-. *Serial-seeded Web UI password — IMPLEMENTED (compile-time seed).* Same `DEVICE_SERIAL` derivation as T1, restored by factory reset; once a per-device serial is provisioned and printed on the enclosure label, the label carries the complete minimal recovery set: AP SSID/passphrase and Web user/password.
+. *Serial-seeded Web UI password — IMPLEMENTED (compile-time seed).* Same `DEVICE_SERIAL` derivation as T1, restored by factory reset; since the RBAC round the seeds are the two default accounts (`admin`/`admin-<serial>`, `user`/`user-<serial>`); once a per-device serial is provisioned and printed on the enclosure label, the label carries the complete minimal recovery set: AP SSID/passphrase and the two default account passwords.
+. *Serial lifecycle guarantee.* The device serial exists *only in the compiled firmware image* — it is never written to NVS, so factory reset (`IO0` hold, UART command, or web endpoint) cannot change, clear, or stale it: after any reset the defaults re-seed from the same image's serial. The serial changes *only* when a new firmware image is flashed — by design a full local flash over RX/TX (the provisioning act), or an authenticated admin OTA update, which carries the same trust as the firmware itself and is therefore accepted as a serial-changing path.
 . *Rotation path.* The Settings page already supports credential rotation and the firmware shows a warning banner while a default password is unrotated (`REQ-SEC-02`). Rotation overrides the label: once rotated, the label value is dead and the personal password manager is authoritative, matching the credential-ownership rule in <<sec-psc-contracts,Operating Contracts>>. We should print the *initial* value in a subdued "initial — rotated on <date>?" annotation style so an old label can never silently re-authorize.
 
 === T4 — Swagger / OpenAPI Attack Surface
